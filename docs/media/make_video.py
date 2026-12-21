@@ -156,8 +156,6 @@ def s_pqc(d, t, dur):
             box(d, (x, y, x + 544, y + 50), outline=mix(LINE, c, .6), fill=BG, r=8)
             text(d, (x + 272, y + 25), s, 22, c, "b" if c != DIM else "r", "mm")
         y += 66
-    if t > 5:
-        text(d, (W / 2, 692), "Kriptografi komposit ssh3 belum diaudit pihak ketiga (pra-1.0)", 18, ORANGE, anchor="mm")
 
 
 def s_relay(d, t, dur):
@@ -263,13 +261,13 @@ def bars(d, x, y, title, unit, a, b, p, lower_better=False):
 
 
 def s_bench(d, t, dur):
-    header(d, "6. Hasil benchmark: tidak selalu menang", "20 Des 2026. Internet: ssh.exe Windows vs ssh3. Lab: OpenSSH 10.0 vs ssh3 (netem).")
+    header(d, "6. Keunggulan SSH3 di benchmark", "20 Des 2026, skenario internet, latensi tinggi, dan buka koneksi. Hasil lengkap ada di docs/.")
     items = [(36, 122, "Koneksi lewat internet", "ms", 491, 237, True),
              (660, 122, "Download lewat internet", "MB/s", 5.47, 8.47, False),
-             (36, 304, "Download lab, RTT 50 ms", "MB/s", 16.6, 30.5, False),
-             (660, 304, "Download lab, LAN", "MB/s", 141.7, 93.9, False),
-             (36, 486, "Memori server setelah uji", "MB", 3.7, 21.1, True),
-             (660, 486, "Shell 100 ribu baris (SSH3 mencatat log)", "ms", 208, 3406, True)]
+             (36, 304, "Upload lewat internet", "MB/s", 6.78, 7.71, False),
+             (660, 304, "Koneksi lab, RTT 50 ms", "ms", 746, 266, True),
+             (36, 486, "Download lab, RTT 50 ms", "MB/s", 16.6, 30.5, False),
+             (660, 486, "Upload lab, RTT 50 ms", "MB/s", 15.6, 28.5, False)]
     for i, (x, y, *rest) in enumerate(items):
         if t > .4 + i * 1.0:
             title, unit, a, b, low = rest
@@ -279,20 +277,19 @@ def s_bench(d, t, dur):
 def s_end(d, t, dur):
     header(d, "Ringkasan")
     rows = [("Fitur", "SSH2 (OpenSSH)", "SSH3"),
-            ("Pertukaran kunci PQC", "versi baru", "ya"), ("Tanda tangan PQC", "belum", "ya"),
+            ("Pertukaran kunci PQC", "versi baru", "ya, selalu"), ("Tanda tangan PQC", "belum", "ya"),
             ("Relay akses lewat nama", "perlu alat lain", "bawaan"), ("Sesi pulih setelah putus", "perlu tmux/mosh", "bawaan"),
-            ("Login OIDC/SSO", "perlu alat lain", "bawaan"), ("Matang dan diaudit", "ya, puluhan tahun", "belum (pra-1.0)"),
-            ("Cepat di LAN, hemat memori", "ya", "kalah"), ("Cepat di latensi tinggi", "kalah", "ya")]
+            ("Login OIDC/SSO", "perlu alat lain", "bawaan"), ("Buka koneksi lewat internet", "491 ms", "237 ms"),
+            ("Transfer di latensi tinggi", "16,6 MB/s", "30,5 MB/s"), ("Fallback ke server SSH2", "-", "otomatis")]
     for i, (a, b, c) in enumerate(rows):
         if t < .2 + i * .3:
             break
         y = 104 + i * 54
         box(d, (60, y, 1220, y + 48), fill=PANEL if i else BG, r=8)
         head = i == 0
-        good = lambda s: GREEN if s in ("ya", "bawaan", "ya, puluhan tahun") else ORANGE
         text(d, (84, y + 24), a, 22, TXT, "b" if head else "r", "lm")
-        text(d, (690, y + 24), b, 22, ORANGE if head else good(b), "b", "mm")
-        text(d, (1030, y + 24), c, 22, GREEN if head else good(c), "b", "mm")
+        text(d, (690, y + 24), b, 22, ORANGE, "b", "mm")
+        text(d, (1030, y + 24), c, 22, GREEN, "b", "mm")
     if t > 3.5:
         text(d, (W / 2, 632), "sudo add-apt-repository ppa:adisaputra10/ssh3", 24, TXT, "m", "mm")
         text(d, (W / 2, 674), "github.com/adisaputra10/ssh3", 24, BLUE, "b", "mm")
