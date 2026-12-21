@@ -118,7 +118,15 @@ func New(cfg Config) *Relay {
 }
 
 // Template mengembalikan template URI klien (setelah Serve dimulai).
-func (r *Relay) Template() string { return r.tmpl.Raw() }
+func (r *Relay) Template() string {
+	r.mu.Lock()
+	t := r.tmpl
+	r.mu.Unlock()
+	if t == nil {
+		return ""
+	}
+	return t.Raw()
+}
 
 // TemplateFor membuat template untuk authority tertentu.
 func TemplateFor(authority string) string {
@@ -135,21 +143,30 @@ func (r *Relay) Serve(pc net.PacketConn) error {
 	if err != nil {
 		return err
 	}
-	r.tmpl = t
 	tlsConf := http3.ConfigureTLSConfig(r.cfg.TLS.Clone())
-	r.h3 = &http3.Server{
+	h3 := &http3.Server{
 		TLSConfig:       tlsConf,
 		QUICConfig:      &quic.Config{EnableDatagrams: true, InitialPacketSize: outerPacketSize, MaxIdleTimeout: 30 * time.Second, KeepAlivePeriod: 10 * time.Second},
 		EnableDatagrams: true,
 		Handler:         http.HandlerFunc(r.serveHTTP),
 	}
-	return r.h3.Serve(pc)
+	r.mu.Lock()
+	r.tmpl = t
+	r.h3 = h3
+	r.mu.Unlock()
+	return h3.Serve(pc)
 }
 
 // Close menutup relay.
 func (r *Relay) Close() error {
 	_ = r.proxy.Close()
-	return r.h3.Close()
+	r.mu.Lock()
+	h3 := r.h3
+	r.mu.Unlock()
+	if h3 == nil {
+		return nil
+	}
+	return h3.Close()
 }
 
 // AgentCount mengembalikan jumlah agent terdaftar.
@@ -272,27 +289,30 @@ func (r *Relay) register(w http.ResponseWriter, req *http.Request) {
 			r.deny(w, 403, "name_not_allowed")
 			return
 		}
-		r.mu.Lock()
-		owner, taken := r.names[name]
-		taken = taken && owner != id && r.agents[owner] != nil
-		r.mu.Unlock()
-		if taken {
-			r.deny(w, 409, "name_taken")
-			return
-		}
 	}
 	if r.cfg.Log != nil {
 		w.Header().Set(HLog, "1")
 	}
+	since := time.Now()
+	if up, err := strconv.ParseInt(req.Header.Get(HUptime), 10, 64); err == nil && up > 0 && up < 1<<31 {
+		since = since.Add(-time.Duration(up) * time.Second)
+	}
+	// Reserve name and check ownership atomically under r.mu to prevent TOCTOU races.
+	r.mu.Lock()
+	if name != "" {
+		if owner, taken := r.names[name]; taken && owner != id && r.agents[owner] != nil {
+			r.mu.Unlock()
+			r.deny(w, 409, "name_taken")
+			return
+		}
+		r.names[name] = id
+	}
+	r.mu.Unlock()
 	w.WriteHeader(200)
 	w.(http.Flusher).Flush()
 	str := w.(http3.HTTPStreamer).HTTPStream()
 	hub := data.NewHub(str)
 	hub.Tap = r.cfg.Tap
-	since := time.Now()
-	if up, err := strconv.ParseInt(req.Header.Get(HUptime), 10, 64); err == nil && up > 0 && up < 1<<31 {
-		since = since.Add(-time.Duration(up) * time.Second)
-	}
 	r.mu.Lock()
 	r.since[hub] = since
 	if h := strings.ToLower(req.Header.Get(HHostname)); ValidName(h) {
@@ -337,7 +357,10 @@ func (r *Relay) register(w http.ResponseWriter, req *http.Request) {
 }
 
 func (r *Relay) client(w http.ResponseWriter, req *http.Request) {
-	preq, err := masque.ParseProxyRequest(req, r.tmpl)
+	r.mu.Lock()
+	tmpl := r.tmpl
+	r.mu.Unlock()
+	preq, err := masque.ParseProxyRequest(req, tmpl)
 	if err != nil {
 		var pe *masque.ProxyRequestParseError
 		if errors.As(err, &pe) {

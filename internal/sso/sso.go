@@ -40,8 +40,11 @@ type Verifier struct {
 	Now      func() time.Time
 	Skew     time.Duration // default 60 detik
 
-	mu   sync.Mutex
-	keys map[string]*rsa.PublicKey
+	mu          sync.Mutex
+	keys        map[string]*rsa.PublicKey
+	lastRefresh time.Time
+	// MinRefresh membatasi laju pengambilan ulang JWKS saat kid tak dikenal (bawaan 15 detik).
+	MinRefresh time.Duration
 }
 
 func (v *Verifier) now() time.Time {
@@ -133,9 +136,17 @@ func audMatches(raw json.RawMessage, want string) bool {
 func (v *Verifier) key(ctx context.Context, kid string) (*rsa.PublicKey, error) {
 	v.mu.Lock()
 	k := v.keys[kid]
+	minWait := v.MinRefresh
+	if minWait == 0 {
+		minWait = 15 * time.Second
+	}
+	tooSoon := len(v.keys) > 0 && v.now().Sub(v.lastRefresh) < minWait
 	v.mu.Unlock()
 	if k != nil {
 		return k, nil
+	}
+	if tooSoon {
+		return nil, fmt.Errorf("sso: kid %q tidak dikenal", kid)
 	}
 	if err := v.refresh(ctx); err != nil {
 		return nil, err
@@ -153,12 +164,18 @@ func (v *Verifier) refresh(ctx context.Context) error {
 	if cl == nil {
 		cl = &http.Client{Timeout: 10 * time.Second}
 	}
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, v.JWKSURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.JWKSURL, nil)
+	if err != nil {
+		return err
+	}
 	resp, err := cl.Do(req)
 	if err != nil {
 		return fmt.Errorf("sso: ambil JWKS: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("sso: ambil JWKS: %s", resp.Status)
+	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return err
@@ -179,13 +196,24 @@ func (v *Verifier) refresh(ctx context.Context) error {
 		if e1 != nil || e2 != nil {
 			continue
 		}
-		pk := &rsa.PublicKey{N: new(big.Int).SetBytes(nb), E: int(new(big.Int).SetBytes(eb).Int64())}
+		exp := new(big.Int).SetBytes(eb)
+		if !exp.IsInt64() {
+			continue
+		}
+		e := exp.Int64()
+		if e < 3 || e%2 == 0 || e > (1<<31)-1 {
+			continue
+		}
+		pk := &rsa.PublicKey{N: new(big.Int).SetBytes(nb), E: int(e)}
 		if pk.N.BitLen() >= 2048 {
 			m[k.Kid] = pk
 		}
 	}
 	v.mu.Lock()
-	v.keys = m
+	v.lastRefresh = v.now()
+	if len(m) > 0 {
+		v.keys = m
+	}
 	v.mu.Unlock()
 	return nil
 }

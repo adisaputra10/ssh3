@@ -155,6 +155,7 @@ func (s *Server) Close() error {
 	if ln != nil {
 		_ = ln.Close()
 	}
+	s.wg.Wait()
 	return nil
 }
 
@@ -168,6 +169,9 @@ func (s *Server) handle(nc net.Conn) {
 	_ = nc.SetDeadline(time.Time{})
 	defer sconn.Close()
 	go ssh.DiscardRequests(reqs)
+	if sconn.Permissions == nil {
+		return
+	}
 	p := service.Principal{
 		Name:   sconn.User(),
 		Source: sconn.Permissions.CriticalOptions["source"],

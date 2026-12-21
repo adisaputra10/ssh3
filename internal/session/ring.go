@@ -55,6 +55,7 @@ func (r *Ring) Append(frame []byte, attached func() (sent uint64, ok bool)) {
 	r.size += len(frame)
 	for r.size > r.cap && len(r.chunks) > 1 {
 		r.size -= len(r.chunks[0].b)
+		r.chunks[0].b = nil
 		r.base = r.chunks[1].off
 		r.chunks = r.chunks[1:]
 	}

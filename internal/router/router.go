@@ -117,8 +117,22 @@ func (r *Router) set(key string, blocked bool) {
 		return
 	}
 	if b, err := json.Marshal(r.blocked); err == nil {
-		_ = os.MkdirAll(filepath.Dir(r.File), 0o700)
-		_ = os.WriteFile(r.File, b, 0o600)
+		dir := filepath.Dir(r.File)
+		if os.MkdirAll(dir, 0o700) == nil {
+			if f, err := os.CreateTemp(dir, ".routes-*.tmp"); err == nil {
+				tmp := f.Name()
+				_, werr := f.Write(b)
+				cerr := f.Chmod(0o600)
+				clerr := f.Close()
+				if werr == nil && cerr == nil && clerr == nil {
+					if os.Rename(tmp, r.File) != nil {
+						_ = os.Remove(tmp)
+					}
+				} else {
+					_ = os.Remove(tmp)
+				}
+			}
+		}
 	}
 }
 
