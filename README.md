@@ -19,7 +19,67 @@ relay, dan agent. Tetap kompatibel dengan SSH2: kalau server tidak menjawab SSH3
 | **Catatan sesi** | Relay dapat mencatat perintah dan layar shell agent, satu berkas per agent per hari, dengan retensi. Mati secara bawaan. |
 | **`user@host`** | Seperti `sshd`: server yang berjalan sebagai root berpindah ke user OS yang diminta (Linux/macOS). |
 
+## Platform yang didukung
+
+| Platform | Klien | Server, relay, agent | Cara pasang | Status |
+|---|---|---|---|---|
+| **Linux amd64** (Ubuntu/Debian) | ya | ya, dengan layanan systemd | PPA, `.deb`, source | diuji (Ubuntu 24.04, Alpine di Docker) |
+| **Linux arm64** | ya | ya | `.deb`, source | dibangun, belum dijalankan |
+| **Windows 10/11 amd64** | ya | ya (agent: shell tanpa PTY) | installer `.exe`, source | diuji di Windows 11 |
+| macOS (Intel/Apple Silicon) | ya | ya | source | dapat dibangun, belum diuji |
+
+`user@host` berpindah user OS hanya di Linux dan macOS. Di Windows server berjalan sebagai user yang menjalankannya.
+
 ## Pasang
+
+### Windows (installer)
+
+Persyaratan: Windows 10 atau 11, 64-bit. **Tidak perlu hak admin**: dipasang per pengguna di
+`%LOCALAPPDATA%\Programs\ssh3`.
+
+1. Dapatkan `ssh3-setup-<versi>-windows-amd64.exe`. Belum ada rilis di GitHub, jadi bangun sendiri
+   (perlu [Go 1.27](https://go.dev/dl/)); hasilnya ada di folder `dist\`:
+   ```powershell
+   git clone https://github.com/adisaputra10/ssh3.git
+   cd ssh3
+   powershell -File installer\build-windows.ps1 -Version 0.1.0
+   ```
+2. Jalankan installer dengan klik dua kali, atau dari PowerShell:
+   ```powershell
+   .\dist\ssh3-setup-0.1.0-windows-amd64.exe
+   ```
+   Installer belum ditandatangani, jadi Windows SmartScreen bisa menampilkan "Windows protected your PC".
+   Klik **More info** lalu **Run anyway**.
+3. Installer menyalin `ssh3.exe` dan `ssh3-uninstall.exe`, menambahkan folder pemasangan ke PATH pengguna,
+   dan mendaftarkan `ssh3` di **Settings > Apps**. Kalau `%APPDATA%\ssh3\daemon.yaml` sudah ada, installer bertanya
+   apakah `ssh3 daemon` dijalankan otomatis saat login (tugas terjadwal `ssh3-daemon`, tanpa jendela).
+4. **Buka terminal baru** (supaya PATH terbaca), lalu cek:
+   ```powershell
+   ssh3 version
+   ssh3 keygen
+   ssh3 user@host
+   ```
+
+Opsi installer:
+
+| Opsi | Fungsi |
+|---|---|
+| `--silent` (`-S`) | tanpa pertanyaan |
+| `--daemon yes\|no\|ask` | jalankan `ssh3 daemon` saat login (bawaan `ask`) |
+| `--dir D:\alat\ssh3` | folder pemasangan lain |
+| `--no-path` | jangan ubah PATH |
+| `--uninstall` | hapus ssh3 |
+
+Contoh pemasangan senyap dengan agent otomatis:
+
+```powershell
+.\ssh3-setup-0.1.0-windows-amd64.exe --silent --daemon yes
+```
+
+Pasang ulang di atas versi lama aman, walau `ssh3.exe` sedang berjalan. **Hapus**: Settings > Apps > ssh3, atau
+`ssh3-uninstall.exe --uninstall`. Config dan kunci di `%APPDATA%\ssh3` tidak ikut terhapus.
+
+### Linux
 
 **Ubuntu 24.04 (PPA)**
 
@@ -28,17 +88,24 @@ sudo add-apt-repository ppa:adisaputra10/ssh3
 sudo apt install ssh3
 ```
 
-**Paket .deb** (amd64, arm64): `sudo apt install ./ssh3_0.1.0_amd64.deb`
+**Paket .deb** (amd64, arm64):
 
-**Windows** (tanpa hak admin): jalankan `ssh3-setup-0.1.0-windows-amd64.exe`. Menambahkan `ssh3` ke PATH dan,
-bila diminta, menjalankan `ssh3 daemon` saat login. Opsi: `--silent`, `--daemon yes`, `--dir`, `--uninstall`.
+```bash
+sudo apt install ./ssh3_0.1.0_amd64.deb
+```
 
-**Dari source** (perlu Go 1.27, karena memakai `crypto/mldsa`):
+Paket memasang `/usr/bin/ssh3` dan layanan `ssh3.service`. Layanan **tidak aktif otomatis** dan hanya jalan bila
+`/etc/ssh3/config.yaml` ada (lihat [Server](#server)). `apt remove` tidak menghapus `/etc/ssh3`.
+
+### Dari source (semua platform)
+
+Perlu Go 1.27, karena memakai `crypto/mldsa`:
 
 ```bash
 go install github.com/adisaputra10/ssh3/cmd/ssh3@latest
 # atau dari hasil clone:
-go build -trimpath -o ssh3 ./cmd/ssh3
+go build -trimpath -o ssh3 ./cmd/ssh3                  # Windows: -o ssh3.exe
+GOOS=linux GOARCH=arm64 go build -trimpath -o ssh3 ./cmd/ssh3   # lintas platform
 ```
 
 Detail pembuatan installer dan PPA: [installer/README.md](installer/README.md), [installer/ppa/README.md](installer/ppa/README.md).
