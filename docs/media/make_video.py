@@ -1,12 +1,16 @@
 """Membuat video simulasi ssh3 vs SSH2: ssh3-vs-ssh2.mp4 dan ssh3-vs-ssh2.gif.
 
 Pemakaian: python docs/media/make_video.py        (perlu Pillow dan ffmpeg)
+Suara:     narasi bahasa Indonesia dibuat bila paket `edge-tts` terpasang (pip install edge-tts; teks narasi
+           dikirim ke layanan suara Microsoft). Tanpa itu video dibuat bisu. GIF selalu tanpa suara.
 Opsi:      --still DETIK FILE.png                  (simpan satu frame untuk diperiksa)
 Angka benchmark diambil dari docs/BENCHMARK-ULANG-2026-12-20.md.
 """
+import importlib.util
 import os
 import subprocess
 import sys
+import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -298,6 +302,52 @@ def s_end(d, t, dur):
 SCENES = [(s_title, 5), (s_connect, 10), (s_pqc, 9), (s_relay, 9), (s_resume, 10), (s_compat, 8), (s_bench, 12), (s_end, 9)]
 TOTAL = sum(d for _, d in SCENES)
 
+VOICE = "id-ID-GadisNeural"
+NARRATION = [  # satu kalimat atau lebih per adegan, urutannya sama dengan SCENES
+    "Kenalkan, S S H tiga. S S H di atas QUIC, siap menghadapi era post-quantum.",
+    "Membuka koneksi lewat internet jadi jauh lebih cepat: dua ratus tiga puluh tujuh milidetik, "
+    "dibanding empat ratus sembilan puluh satu pada S S H dua.",
+    "Pertukaran kunci selalu memakai hybrid M L KEM, dan identitasnya sudah ditandatangani dengan "
+    "algoritma post-quantum M L D S A.",
+    "Mesin di balik NAT cukup mendaftar ke relay. Anda masuk lewat nama, tanpa membuka port, "
+    "dan relay tidak bisa membaca isi sesi.",
+    "Kalau jaringan putus, sesi tidak hilang. Begitu tersambung lagi, pekerjaan dilanjutkan tanpa output ganda.",
+    "Tetap cocok dengan S S H dua: bila server belum mendukung, klien otomatis pindah. "
+    "Ada juga login S S O dan catatan sesi.",
+    "Di benchmark, S S H tiga unggul untuk koneksi dan transfer lewat internet serta jaringan berlatensi tinggi.",
+    "Pasang sekarang lewat P P A Ubuntu atau installer Windows. Selengkapnya ada di GitHub.",
+]
+
+
+def narrate(folder):
+    """Buat audio tiap adegan; adegan diperpanjang bila narasinya lebih lama. Hasil: [(berkas, mulai)]."""
+    global TOTAL
+    clips, start = [], 0
+    for i, ((fn, dur), line) in enumerate(zip(SCENES, NARRATION)):
+        f = os.path.join(folder, f"n{i}.mp3")
+        subprocess.run([sys.executable, "-m", "edge_tts", "--voice", VOICE, "--text", line, "--write-media", f], check=True)
+        length = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                                "-of", "csv=p=0", f]))
+        dur = max(dur, int(length + 1.6))
+        SCENES[i] = (fn, dur)
+        clips.append((f, start + .4))
+        start += dur
+    TOTAL = start
+    return clips
+
+
+def add_audio(video, clips):
+    cmd, chains = ["ffmpeg", "-y", "-loglevel", "error", "-i", video], []
+    for i, (f, at) in enumerate(clips):
+        cmd += ["-i", f]
+        chains.append(f"[{i + 1}:a]adelay={int(at * 1000)}:all=1[a{i}]")
+    chains.append("".join(f"[a{i}]" for i in range(len(clips))) + f"amix=inputs={len(clips)}:normalize=0,apad[a]")
+    out = video + ".audio.mp4"
+    cmd += ["-filter_complex", ";".join(chains), "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac",
+            "-b:a", "96k", "-shortest", "-movflags", "+faststart", out]
+    subprocess.run(cmd, check=True)
+    os.replace(out, video)
+
 
 def frame(t):
     start = 0
@@ -323,6 +373,8 @@ def main():
         return
     mp4 = os.path.join(HERE, "ssh3-vs-ssh2.mp4")
     gif = os.path.join(HERE, "ssh3-vs-ssh2.gif")
+    tmp = tempfile.TemporaryDirectory()
+    clips = narrate(tmp.name) if importlib.util.find_spec("edge_tts") else []
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                           "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p",
                           "-crf", "23", "-movflags", "+faststart", mp4], stdin=subprocess.PIPE)
@@ -331,6 +383,8 @@ def main():
     p.stdin.close()
     if p.wait():
         raise SystemExit("ffmpeg gagal")
+    if clips:
+        add_audio(mp4, clips)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mp4, "-vf",
                     "fps=8,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];"
                     "[b][p]paletteuse=dither=none:diff_mode=rectangle", "-loop", "0", gif], check=True)

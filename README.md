@@ -10,7 +10,7 @@ relay, dan agent. Tetap kompatibel dengan SSH2: kalau server tidak menjawab SSH3
 
 [![Simulasi ssh3 vs SSH2: koneksi, PQC, relay, pemulihan sesi, benchmark](docs/media/ssh3-vs-ssh2.gif)](docs/media/ssh3-vs-ssh2.mp4)
 
-Animasi 72 detik (tanpa suara) bergerak otomatis di halaman ini. Versi HD yang bisa dijeda:
+Pratinjau 92 detik di atas bergerak otomatis tanpa suara. Versi HD **bersuara** (narasi bahasa Indonesia):
 [ssh3-vs-ssh2.mp4](docs/media/ssh3-vs-ssh2.mp4). Ini ilustrasi, bukan rekaman layar, dan menyoroti keunggulan SSH3; hasil lengkap ada di
 [benchmark](docs/BENCHMARK-ULANG-2026-12-20.md). Dibuat ulang dengan `python docs/media/make_video.py`.
 
