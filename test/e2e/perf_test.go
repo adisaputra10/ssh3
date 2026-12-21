@@ -135,3 +135,20 @@ func TestNFR05_MemoryPerIdleSession(t *testing.T) {
 		t.Errorf("NFR-05: %d KiB > 2 MiB", per>>10)
 	}
 }
+
+// BenchmarkDownload: throughput unduhan di loopback (klien dan server satu proses).
+func BenchmarkDownload(b *testing.B) {
+	t := &testing.T{}
+	addr, host, user := perfServer(t)
+	s := perfDial(t, addr, host, user, nil)
+	defer s.Close()
+	b.SetBytes(bulk)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, out, _, err := s.Exec(context.Background(), "bulk")
+		if err != nil || len(out) != bulk {
+			b.Fatal(len(out), err)
+		}
+	}
+}

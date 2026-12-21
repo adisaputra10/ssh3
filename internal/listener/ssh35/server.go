@@ -646,6 +646,7 @@ func (c *channel) run(st *http3.Stream, recv uint64) {
 				return
 			default:
 			}
+			updated := c.out.Updated() // sebelum From, agar Append di antaranya tidak terlewat
 			fs, _, _ := c.out.From(off)
 			if len(fs) == 0 {
 				total := c.out.Total() // sebelum c.mu: Append mengunci ring lalu c.mu
@@ -655,7 +656,11 @@ func (c *channel) run(st *http3.Stream, recv uint64) {
 				if fin {
 					return
 				}
-				time.Sleep(2 * time.Millisecond)
+				select {
+				case <-updated:
+				case <-stop:
+					return
+				}
 				continue
 			}
 			for _, f := range fs {
@@ -753,6 +758,7 @@ func (c *channel) serve(typ, arg string) {
 	c.mu.Lock()
 	c.done = true
 	c.mu.Unlock()
+	c.out.Signal() // pengirim boleh selesai
 }
 
 type svcStream struct{ c *channel }

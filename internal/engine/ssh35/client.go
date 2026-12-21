@@ -5,6 +5,7 @@
 package ssh35
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"encoding/base64"
@@ -459,7 +460,7 @@ type Chan struct {
 
 	mu       sync.Mutex
 	cond     *sync.Cond
-	stdout   []byte
+	stdout   [][]byte // payload frame apa adanya, tanpa disalin ke satu buffer besar
 	stderr   []byte
 	recvOff  uint64 // byte frame keluaran yang diterima utuh
 	gapBytes uint64
@@ -552,7 +553,9 @@ func (c *Chan) readLoop(rs *http3.RequestStream) {
 		c.mu.Lock()
 		switch ft {
 		case wire.Data:
-			c.stdout = append(c.stdout, p...)
+			if len(p) > 0 {
+				c.stdout = append(c.stdout, p)
+			}
 			c.recvOff += uint64(wire.HeaderLen + len(p))
 		case wire.ExtData:
 			c.stderr = append(c.stderr, p...)
@@ -654,8 +657,17 @@ func (c *Chan) Read(p []byte) (int, error) {
 		}
 		c.cond.Wait()
 	}
-	n := copy(p, c.stdout)
-	c.stdout = c.stdout[n:]
+	n := 0
+	for n < len(p) && len(c.stdout) > 0 {
+		k := copy(p[n:], c.stdout[0])
+		n += k
+		if k < len(c.stdout[0]) {
+			c.stdout[0] = c.stdout[0][k:]
+			break
+		}
+		c.stdout[0] = nil // lepaskan frame yang sudah terbaca
+		c.stdout = c.stdout[1:]
+	}
 	return n, nil
 }
 
@@ -674,7 +686,7 @@ func (c *Chan) Wait(ctx context.Context) (exit uint32, stdout, stderr []byte, er
 		}
 		c.cond.Wait()
 	}
-	return c.exit, append([]byte(nil), c.stdout...), append([]byte(nil), c.stderr...), nil
+	return c.exit, bytes.Join(c.stdout, nil), append([]byte(nil), c.stderr...), nil
 }
 
 // Gap mengembalikan jumlah byte keluaran yang hilang karena buffer replay penuh.
