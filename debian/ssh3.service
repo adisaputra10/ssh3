@@ -1,0 +1,16 @@
+[Unit]
+Description=ssh3 (server, relay, agent sesuai /etc/ssh3/config.yaml)
+Documentation=file:///usr/share/doc/ssh3/config.example.yaml
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/ssh3/config.yaml
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh3 daemon --config /etc/ssh3/config.yaml
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+# Konfigurasi `ssh3 ca --config ca.yaml`. Kunci = nama flag; path relatif dihitung dari folder ini.
+issuer: https://idp.contoh.com
+client-id: ssh3-cli          # audience ID token yang diterima
+key: ca                       # ssh3 keygen -f ca ; jaga kerahasiaannya
+cert-out: ca-tls.pem
+listen: 127.0.0.1:4434
+ttl: 8h                       # maks 12h
+
+# Minimal satu dari tiga daftar ini wajib diisi.
+allow-domain: [contoh.com]
+# allow-email: [budi@contoh.com]
+# allow-group: [sre]
+
+# caps: [session, direct-tcpip]   # batasi isi sertifikat; kosong = semua

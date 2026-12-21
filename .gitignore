@@ -1,0 +1,19 @@
+# hasil build
+/bin/
+/dist/
+*.exe
+cmd/ssh3-setup/payload/ssh3.exe
+_build/
+.gocache/
+.gopath/
+/vendor/
+
+# berkas rahasia dan data lokal
+*.pem
+*.key
+id
+id_*
+agent-host
+host
+*.log
+pins.json

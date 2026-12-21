@@ -1,0 +1,20 @@
+#!/bin/sh
+set -e
+mkdir -p /etc/ssh3
+chmod 755 /etc/ssh3
+if [ -d /run/systemd/system ]; then
+	systemctl daemon-reload || true
+	# Pemasangan ulang/upgrade: restart bila layanan sudah dipakai. Tidak pernah diaktifkan otomatis.
+	if systemctl is-active --quiet ssh3; then
+		systemctl restart ssh3 || true
+	fi
+fi
+if [ "$1" = "configure" ] && [ -z "$2" ]; then
+	cat <<MSG
+ssh3 terpasang. Klien langsung bisa dipakai: ssh3 keygen, lalu ssh3 USER@HOST.
+Untuk server/relay/agent: salin /usr/share/doc/ssh3/config.example.yaml ke /etc/ssh3/config.yaml,
+sesuaikan, lalu: systemctl enable --now ssh3
+(server SSH3 memakai UDP 22; TCP 22 tetap milik sshd)
+MSG
+fi
+exit 0

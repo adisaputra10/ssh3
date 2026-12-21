@@ -1,0 +1,14 @@
+# Konfigurasi `ssh3 login`. Simpan sebagai <config user>/ssh3/login.yaml
+# (Windows: %AppData%\ssh3\login.yaml, Linux: ~/.config/ssh3/login.yaml) agar dibaca otomatis,
+# atau berikan lewat --config. Kunci = nama flag; flag di baris perintah mengalahkan berkas.
+# Path relatif dihitung dari folder berkas ini.
+issuer: https://idp.contoh.com
+client-id: ssh3-cli
+ca-url: https://ca.contoh.com:4434
+flow: pkce            # device (tanpa browser lokal) atau pkce (browser)
+
+# ca-cert: ca-tls.pem         # bila sertifikat TLS CA bukan dari CA publik
+# scopes: [openid, email, groups]
+# ttl: 8h                     # maks 12h
+# out: sso/id
+# client-secret: ""           # hanya bila IdP mewajibkan; SSH35_OIDC_CLIENT_SECRET mengalahkannya

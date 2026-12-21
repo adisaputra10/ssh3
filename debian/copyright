@@ -1,0 +1,24 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: ssh3
+Source: https://github.com/ssh35/ssh35
+
+Files: *
+Copyright: ssh3 contributors
+License: Apache-2.0
+
+Files: vendor/*
+Copyright: masing-masing penulis modul (lihat berkas LICENSE di tiap folder vendor/)
+License: Apache-2.0 or BSD-3-Clause or MIT or BSD-2-Clause
+Comment: Dependensi Go disertakan apa adanya (go mod vendor); daftarnya ada di vendor/modules.txt.
+
+License: Apache-2.0
+ Teks lengkap: /usr/share/common-licenses/Apache-2.0
+
+License: BSD-3-Clause
+ Lihat berkas LICENSE di folder modul terkait di vendor/.
+
+License: BSD-2-Clause
+ Lihat berkas LICENSE di folder modul terkait di vendor/.
+
+License: MIT
+ Lihat berkas LICENSE di folder modul terkait di vendor/.

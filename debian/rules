@@ -1,0 +1,35 @@
+#!/usr/bin/make -f
+# Build tanpa internet (syarat Launchpad): dependensi Go ada di vendor/, toolchain dari golang-1.27-go.
+export GOTOOLCHAIN := local
+export GOFLAGS := -mod=vendor
+export GOPROXY := off
+export GOCACHE := $(CURDIR)/.gocache
+export GOPATH := $(CURDIR)/.gopath
+export CGO_ENABLED := 0
+export PATH := /usr/lib/go-1.27/bin:$(PATH)
+
+VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/-[^-]*$$//')
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	go build -trimpath -ldflags "-s -w -X github.com/ssh35/ssh35/internal/cli.Version=$(VERSION)" -o _build/ssh3 ./cmd/ssh3
+
+override_dh_auto_test:
+
+override_dh_auto_install:
+	install -D -m 755 _build/ssh3 debian/ssh3/usr/bin/ssh3
+	install -D -m 644 docs/examples/daemon.yaml debian/ssh3/usr/share/doc/ssh3/config.example.yaml
+
+# Layanan butuh /etc/ssh3/config.yaml (ConditionPathExists), jadi tidak diaktifkan otomatis.
+override_dh_installsystemd:
+	dh_installsystemd --no-enable
+
+# Biner Go sudah di-strip lewat -ldflags "-s -w".
+override_dh_strip:
+override_dh_dwz:
+
+override_dh_clean:
+	dh_clean
+	rm -rf .gocache .gopath _build

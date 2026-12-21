@@ -1,0 +1,18 @@
+Source: ssh3
+Section: net
+Priority: optional
+Maintainer: @MAINTAINER@
+Build-Depends: debhelper-compat (= 13), golang-1.27-go
+Standards-Version: 4.6.2
+Homepage: https://github.com/ssh35/ssh35
+Rules-Requires-Root: no
+
+Package: ssh3
+Architecture: amd64 arm64
+Depends: ${misc:Depends}
+Description: SSH di atas QUIC dengan PQC, relay, dan agent
+ Satu biner: klien, server, relay, dan agent. Memakai SSH3 (UDP 22) bila server
+ menjawab, otomatis jatuh ke SSH2 (TCP 22) bila tidak. Pertukaran kunci ML-KEM hybrid.
+ .
+ Layanan systemd tidak diaktifkan otomatis; buat /etc/ssh3/config.yaml dari contoh di
+ /usr/share/doc/ssh3/config.example.yaml, lalu jalankan: systemctl enable --now ssh3

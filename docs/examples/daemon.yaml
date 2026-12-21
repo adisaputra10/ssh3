@@ -1,0 +1,30 @@
+# `ssh3 daemon --config /etc/ssh3/config.yaml`
+# Tiap bagian yang ada akan dijalankan; matikan dengan `enabled: false`. Kunci = nama flag;
+# path relatif dihitung dari folder berkas ini.
+
+server:                       # akses langsung (ssh3 HOST)
+  listen: 0.0.0.0:22          # UDP; TCP 22 tetap milik sshd selama authorized_keys hanya berisi ssh35-pub
+  host-key: host              # ssh3 keygen -f /etc/ssh3/host
+  authorized-keys: authorized_keys
+  audit-log: /var/log/ssh3-audit.log
+
+relay:                        # titik temu publik untuk agent dan klien
+  enabled: false
+  listen: 0.0.0.0:4433        # buka UDP 4433 di firewall
+  authority: relay.contoh.com:4433   # alamat yang dipakai klien dan agent
+  cert-out: relay.pem         # salin ke klien dan agent
+  # Catatan sesi MATI secara default. Aktifkan di relay: isi log-dir (hapus tanda #).
+  # log: false               # matikan sementara tanpa menghapus log-dir (log: true = hidup)
+  # log-dir: /var/log/ssh3/sessions   # satu folder per agent: <log-dir>/<node>/sessions-TANGGAL.log
+  # log-days: 30              # berkas lebih lama dihapus
+  agents: agents              # baris: "d35-... nama"
+  clients: clients            # Device ID klien yang boleh `ssh3 ls`, satu per baris
+
+agent:                        # node tanpa port masuk
+  enabled: false
+  relay: relay.contoh.com:4433
+  relay-ca: relay.pem
+  name: web1
+  # log-to-relay: false      # tolak catatan sesi walau relay memintanya (default: ikut permintaan relay)
+  host-key: host
+  authorized-keys: authorized_keys
