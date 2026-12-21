@@ -5,10 +5,10 @@ import (
 	"net"
 	"testing"
 
-	"github.com/ssh35/ssh35/internal/core"
-	"github.com/ssh35/ssh35/internal/crypto/agility"
-	lis "github.com/ssh35/ssh35/internal/listener/ssh35"
-	tu "github.com/ssh35/ssh35/internal/testutil"
+	"github.com/adisaputra10/ssh3/internal/core"
+	"github.com/adisaputra10/ssh3/internal/crypto/agility"
+	lis "github.com/adisaputra10/ssh3/internal/listener/ssh35"
+	tu "github.com/adisaputra10/ssh3/internal/testutil"
 )
 
 func TestFR604_DirectTCPIPForwardOverSSH35(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ssh35/ssh35/internal/relay/control"
+	"github.com/adisaputra10/ssh3/internal/relay/control"
 )
 
 func write(t *testing.T, body string) string {

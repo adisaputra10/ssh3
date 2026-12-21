@@ -16,9 +16,9 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/ssh35/ssh35/internal/core"
-	"github.com/ssh35/ssh35/internal/crypto/identity"
-	"github.com/ssh35/ssh35/internal/sso"
+	"github.com/adisaputra10/ssh3/internal/core"
+	"github.com/adisaputra10/ssh3/internal/crypto/identity"
+	"github.com/adisaputra10/ssh3/internal/sso"
 )
 
 // MaxLifetime adalah umur sertifikat maksimum yang akan diterbitkan DAN diterima.

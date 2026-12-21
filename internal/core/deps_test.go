@@ -8,12 +8,12 @@ import (
 
 // core adalah paket paling bawah: tidak boleh bergantung pada paket internal lain.
 func TestArch_CoreHasNoInternalDependencies(t *testing.T) {
-	out, err := exec.Command("go", "list", "-deps", "github.com/ssh35/ssh35/internal/core").CombinedOutput()
+	out, err := exec.Command("go", "list", "-deps", "github.com/adisaputra10/ssh3/internal/core").CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
 	for _, l := range strings.Split(string(out), "\n") {
-		if strings.HasPrefix(l, "github.com/ssh35/ssh35/") && !strings.HasSuffix(l, "/internal/core") {
+		if strings.HasPrefix(l, "github.com/adisaputra10/ssh3/") && !strings.HasSuffix(l, "/internal/core") {
 			t.Errorf("core mengimpor %s", l)
 		}
 	}

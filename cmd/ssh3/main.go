@@ -6,7 +6,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/ssh35/ssh35/internal/cli"
+	"github.com/adisaputra10/ssh3/internal/cli"
 )
 
 func main() {

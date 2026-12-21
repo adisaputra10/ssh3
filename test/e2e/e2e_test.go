@@ -18,17 +18,17 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/ssh35/ssh35/internal/core"
-	"github.com/ssh35/ssh35/internal/crypto/agility"
-	"github.com/ssh35/ssh35/internal/crypto/identity"
-	ssh2c "github.com/ssh35/ssh35/internal/engine/ssh2"
-	eng "github.com/ssh35/ssh35/internal/engine/ssh35"
-	ls2 "github.com/ssh35/ssh35/internal/listener/ssh2"
-	ls35 "github.com/ssh35/ssh35/internal/listener/ssh35"
-	"github.com/ssh35/ssh35/internal/negotiate"
-	"github.com/ssh35/ssh35/internal/pinstore"
-	"github.com/ssh35/ssh35/internal/service"
-	tu "github.com/ssh35/ssh35/internal/testutil"
+	"github.com/adisaputra10/ssh3/internal/core"
+	"github.com/adisaputra10/ssh3/internal/crypto/agility"
+	"github.com/adisaputra10/ssh3/internal/crypto/identity"
+	ssh2c "github.com/adisaputra10/ssh3/internal/engine/ssh2"
+	eng "github.com/adisaputra10/ssh3/internal/engine/ssh35"
+	ls2 "github.com/adisaputra10/ssh3/internal/listener/ssh2"
+	ls35 "github.com/adisaputra10/ssh3/internal/listener/ssh35"
+	"github.com/adisaputra10/ssh3/internal/negotiate"
+	"github.com/adisaputra10/ssh3/internal/pinstore"
+	"github.com/adisaputra10/ssh3/internal/service"
+	tu "github.com/adisaputra10/ssh3/internal/testutil"
 )
 
 var ctx = context.Background()

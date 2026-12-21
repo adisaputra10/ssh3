@@ -12,15 +12,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ssh35/ssh35/internal/core"
-	"github.com/ssh35/ssh35/internal/crypto/agility"
-	"github.com/ssh35/ssh35/internal/crypto/identity"
-	eng "github.com/ssh35/ssh35/internal/engine/ssh35"
-	lis "github.com/ssh35/ssh35/internal/listener/ssh35"
-	"github.com/ssh35/ssh35/internal/relay/control"
-	"github.com/ssh35/ssh35/internal/service"
-	"github.com/ssh35/ssh35/internal/telemetry"
-	tu "github.com/ssh35/ssh35/internal/testutil"
+	"github.com/adisaputra10/ssh3/internal/core"
+	"github.com/adisaputra10/ssh3/internal/crypto/agility"
+	"github.com/adisaputra10/ssh3/internal/crypto/identity"
+	eng "github.com/adisaputra10/ssh3/internal/engine/ssh35"
+	lis "github.com/adisaputra10/ssh3/internal/listener/ssh35"
+	"github.com/adisaputra10/ssh3/internal/relay/control"
+	"github.com/adisaputra10/ssh3/internal/service"
+	"github.com/adisaputra10/ssh3/internal/telemetry"
+	tu "github.com/adisaputra10/ssh3/internal/testutil"
 )
 
 var ctx = context.Background()

@@ -20,9 +20,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ssh35/ssh35/internal/ca"
-	"github.com/ssh35/ssh35/internal/ca/caserver"
-	"github.com/ssh35/ssh35/internal/crypto/identity"
+	"github.com/adisaputra10/ssh3/internal/ca"
+	"github.com/adisaputra10/ssh3/internal/ca/caserver"
+	"github.com/adisaputra10/ssh3/internal/crypto/identity"
 )
 
 // Provider adalah hasil discovery OIDC.

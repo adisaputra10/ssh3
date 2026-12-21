@@ -36,6 +36,8 @@ bila diminta, menjalankan `ssh3 daemon` saat login. Opsi: `--silent`, `--daemon 
 **Dari source** (perlu Go 1.27, karena memakai `crypto/mldsa`):
 
 ```bash
+go install github.com/adisaputra10/ssh3/cmd/ssh3@latest
+# atau dari hasil clone:
 go build -trimpath -o ssh3 ./cmd/ssh3
 ```
 

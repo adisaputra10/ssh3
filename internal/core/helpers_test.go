@@ -1,6 +1,6 @@
 package core_test
 
-import "github.com/ssh35/ssh35/internal/core"
+import "github.com/adisaputra10/ssh3/internal/core"
 
 func capab() core.Capability {
 	return core.Capability{Kinds: []core.ChannelKind{core.KindDirectTCPIP}, Dest: []string{"a:1"}}

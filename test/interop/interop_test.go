@@ -16,10 +16,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/ssh35/ssh35/internal/crypto/agility"
-	ssh2c "github.com/ssh35/ssh35/internal/engine/ssh2"
-	"github.com/ssh35/ssh35/internal/telemetry"
-	tu "github.com/ssh35/ssh35/internal/testutil"
+	"github.com/adisaputra10/ssh3/internal/crypto/agility"
+	ssh2c "github.com/adisaputra10/ssh3/internal/engine/ssh2"
+	"github.com/adisaputra10/ssh3/internal/telemetry"
+	tu "github.com/adisaputra10/ssh3/internal/testutil"
 )
 
 const script = `apk add --no-cache openssh >/dev/null 2>&1

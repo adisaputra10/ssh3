@@ -10,8 +10,8 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/ssh35/ssh35/internal/crypto/identity"
-	"github.com/ssh35/ssh35/internal/service"
+	"github.com/adisaputra10/ssh3/internal/crypto/identity"
+	"github.com/adisaputra10/ssh3/internal/service"
 )
 
 var errUser = errors.New("tidak diizinkan sebagai user ini")

@@ -17,8 +17,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/ssh35/ssh35/internal/relay/control"
-	"github.com/ssh35/ssh35/internal/service"
+	"github.com/adisaputra10/ssh3/internal/relay/control"
+	"github.com/adisaputra10/ssh3/internal/service"
 )
 
 const maxLine = 4096

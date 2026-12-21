@@ -13,8 +13,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/ssh35/ssh35/internal/pinstore"
-	"github.com/ssh35/ssh35/internal/relay/control"
+	"github.com/adisaputra10/ssh3/internal/pinstore"
+	"github.com/adisaputra10/ssh3/internal/relay/control"
 )
 
 type clientConfig struct {

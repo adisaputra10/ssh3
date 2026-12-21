@@ -23,7 +23,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"github.com/ssh35/ssh35/internal/crypto/agility"
+	"github.com/adisaputra10/ssh3/internal/crypto/agility"
 	"strings"
 )
 

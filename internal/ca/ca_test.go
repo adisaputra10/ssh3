@@ -19,11 +19,11 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/ssh35/ssh35/internal/ca"
-	"github.com/ssh35/ssh35/internal/core"
-	"github.com/ssh35/ssh35/internal/crypto/identity"
-	"github.com/ssh35/ssh35/internal/sso"
-	tu "github.com/ssh35/ssh35/internal/testutil"
+	"github.com/adisaputra10/ssh3/internal/ca"
+	"github.com/adisaputra10/ssh3/internal/core"
+	"github.com/adisaputra10/ssh3/internal/crypto/identity"
+	"github.com/adisaputra10/ssh3/internal/sso"
+	tu "github.com/adisaputra10/ssh3/internal/testutil"
 )
 
 var ctx = context.Background()

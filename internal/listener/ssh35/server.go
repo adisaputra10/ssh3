@@ -30,14 +30,14 @@ import (
 	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
 
-	"github.com/ssh35/ssh35/internal/ca"
-	"github.com/ssh35/ssh35/internal/core"
-	"github.com/ssh35/ssh35/internal/crypto/agility"
-	"github.com/ssh35/ssh35/internal/crypto/identity"
-	"github.com/ssh35/ssh35/internal/service"
-	"github.com/ssh35/ssh35/internal/session"
-	"github.com/ssh35/ssh35/internal/telemetry"
-	"github.com/ssh35/ssh35/internal/wire"
+	"github.com/adisaputra10/ssh3/internal/ca"
+	"github.com/adisaputra10/ssh3/internal/core"
+	"github.com/adisaputra10/ssh3/internal/crypto/agility"
+	"github.com/adisaputra10/ssh3/internal/crypto/identity"
+	"github.com/adisaputra10/ssh3/internal/service"
+	"github.com/adisaputra10/ssh3/internal/session"
+	"github.com/adisaputra10/ssh3/internal/telemetry"
+	"github.com/adisaputra10/ssh3/internal/wire"
 )
 
 // Config mengatur listener.

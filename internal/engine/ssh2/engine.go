@@ -16,9 +16,9 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/ssh35/ssh35/internal/crypto/agility"
-	"github.com/ssh35/ssh35/internal/resource"
-	"github.com/ssh35/ssh35/internal/telemetry"
+	"github.com/adisaputra10/ssh3/internal/crypto/agility"
+	"github.com/adisaputra10/ssh3/internal/resource"
+	"github.com/adisaputra10/ssh3/internal/telemetry"
 )
 
 // Config mengatur satu koneksi klien.

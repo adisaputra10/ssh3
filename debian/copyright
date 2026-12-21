@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: ssh3
-Source: https://github.com/ssh35/ssh35
+Source: https://github.com/adisaputra10/ssh3
 
 Files: *
 Copyright: ssh3 contributors

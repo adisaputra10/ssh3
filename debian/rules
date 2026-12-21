@@ -14,7 +14,7 @@ VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/-[^-]*$$//')
 	dh $@
 
 override_dh_auto_build:
-	go build -trimpath -ldflags "-s -w -X github.com/ssh35/ssh35/internal/cli.Version=$(VERSION)" -o _build/ssh3 ./cmd/ssh3
+	go build -trimpath -ldflags "-s -w -X github.com/adisaputra10/ssh3/internal/cli.Version=$(VERSION)" -o _build/ssh3 ./cmd/ssh3
 
 override_dh_auto_test:
 

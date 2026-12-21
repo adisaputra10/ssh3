@@ -15,7 +15,7 @@ import (
 	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
 
-	"github.com/ssh35/ssh35/internal/pinstore"
+	"github.com/adisaputra10/ssh3/internal/pinstore"
 )
 
 // Proto adalah hasil pilihan.

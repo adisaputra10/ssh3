@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ssh35/ssh35/internal/relay/control"
+	"github.com/adisaputra10/ssh3/internal/relay/control"
 )
 
 func TestSessionLog_RetentionAndInjection(t *testing.T) {

@@ -21,12 +21,12 @@ import (
 	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
 
-	"github.com/ssh35/ssh35/internal/core"
-	"github.com/ssh35/ssh35/internal/crypto/agility"
-	"github.com/ssh35/ssh35/internal/crypto/identity"
-	lis "github.com/ssh35/ssh35/internal/listener/ssh35"
-	"github.com/ssh35/ssh35/internal/session"
-	"github.com/ssh35/ssh35/internal/wire"
+	"github.com/adisaputra10/ssh3/internal/core"
+	"github.com/adisaputra10/ssh3/internal/crypto/agility"
+	"github.com/adisaputra10/ssh3/internal/crypto/identity"
+	lis "github.com/adisaputra10/ssh3/internal/listener/ssh35"
+	"github.com/adisaputra10/ssh3/internal/session"
+	"github.com/adisaputra10/ssh3/internal/wire"
 )
 
 // Config mengatur klien.

@@ -1,4 +1,4 @@
-module github.com/ssh35/ssh35
+module github.com/adisaputra10/ssh3
 
 go 1.27
 

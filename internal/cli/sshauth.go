@@ -22,8 +22,8 @@ import (
 	"golang.org/x/crypto/ssh/knownhosts"
 	"golang.org/x/term"
 
-	"github.com/ssh35/ssh35/internal/crypto/agility"
-	"github.com/ssh35/ssh35/internal/service"
+	"github.com/adisaputra10/ssh3/internal/crypto/agility"
+	"github.com/adisaputra10/ssh3/internal/service"
 )
 
 // readSecret meminta rahasia tanpa menampilkannya. Urutan seperti ssh: program SSH35_ASKPASS

@@ -19,13 +19,13 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/ssh35/ssh35/internal/core"
-	"github.com/ssh35/ssh35/internal/crypto/agility"
-	ssh2c "github.com/ssh35/ssh35/internal/engine/ssh2"
-	ls "github.com/ssh35/ssh35/internal/listener/ssh2"
-	"github.com/ssh35/ssh35/internal/service"
-	"github.com/ssh35/ssh35/internal/telemetry"
-	tu "github.com/ssh35/ssh35/internal/testutil"
+	"github.com/adisaputra10/ssh3/internal/core"
+	"github.com/adisaputra10/ssh3/internal/crypto/agility"
+	ssh2c "github.com/adisaputra10/ssh3/internal/engine/ssh2"
+	ls "github.com/adisaputra10/ssh3/internal/listener/ssh2"
+	"github.com/adisaputra10/ssh3/internal/service"
+	"github.com/adisaputra10/ssh3/internal/telemetry"
+	tu "github.com/adisaputra10/ssh3/internal/testutil"
 )
 
 type env struct {

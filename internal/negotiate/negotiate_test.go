@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ssh35/ssh35/internal/pinstore"
-	tu "github.com/ssh35/ssh35/internal/testutil"
+	"github.com/adisaputra10/ssh3/internal/pinstore"
+	tu "github.com/adisaputra10/ssh3/internal/testutil"
 )
 
 var ctx = context.Background()

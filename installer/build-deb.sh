@@ -14,7 +14,7 @@ cd "$ROOT"
 if [ -n "$SSH3_BIN" ]; then
 	install -m 755 "$SSH3_BIN" "$PKG/usr/bin/ssh3"
 else
-	CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -ldflags "-s -w -X github.com/ssh35/ssh35/internal/cli.Version=$VERSION" -o "$PKG/usr/bin/ssh3" ./cmd/ssh3
+	CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -ldflags "-s -w -X github.com/adisaputra10/ssh3/internal/cli.Version=$VERSION" -o "$PKG/usr/bin/ssh3" ./cmd/ssh3
 fi
 install -m 644 installer/deb/ssh3.service "$PKG/usr/lib/systemd/system/ssh3.service"
 install -m 644 docs/examples/daemon.yaml "$PKG/usr/share/doc/ssh3/config.example.yaml"
@@ -29,7 +29,7 @@ Maintainer: ssh3 <noreply@localhost>
 Installed-Size: $SIZE
 Section: net
 Priority: optional
-Homepage: https://github.com/ssh35/ssh35
+Homepage: https://github.com/adisaputra10/ssh3
 Description: SSH di atas QUIC dengan PQC, relay, dan agent
  Satu biner: klien, server, relay, dan agent. Memakai SSH3 (UDP 22) bila server
  menjawab, otomatis jatuh ke SSH2 (TCP 22) bila tidak. Kunci ML-KEM hybrid.

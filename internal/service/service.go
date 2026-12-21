@@ -17,7 +17,7 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/ssh35/ssh35/internal/core"
+	"github.com/adisaputra10/ssh3/internal/core"
 )
 
 // Principal adalah identitas yang sudah terautentikasi.
