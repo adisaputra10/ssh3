@@ -6,6 +6,14 @@ relay, dan agent. Tetap kompatibel dengan SSH2: kalau server tidak menjawab SSH3
 > **Status: pra-1.0 (0.1.x).** Kriptografi komposit (ML-DSA-65 + Ed25519) belum ditinjau kriptografer.
 > Jangan dipakai sebagai satu-satunya pagar keamanan sebelum diaudit. Lihat [Batasan](#batasan).
 
+## Simulasi: SSH3 dibanding SSH2
+
+[![Simulasi ssh3 vs SSH2: koneksi, PQC, relay, pemulihan sesi, benchmark](docs/media/ssh3-vs-ssh2.gif)](docs/media/ssh3-vs-ssh2.mp4)
+
+Animasi 72 detik (tanpa suara) bergerak otomatis di halaman ini. Versi HD yang bisa dijeda:
+[ssh3-vs-ssh2.mp4](docs/media/ssh3-vs-ssh2.mp4). Ini ilustrasi, bukan rekaman layar; angkanya dari
+[benchmark](docs/BENCHMARK-ULANG-2026-12-20.md). Dibuat ulang dengan `python docs/media/make_video.py`.
+
 ## Fitur
 
 | | |
