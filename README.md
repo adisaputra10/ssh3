@@ -24,6 +24,7 @@ Pratinjau 92 detik di atas bergerak otomatis tanpa suara. Versi HD **bersuara** 
 | **Pemulihan sesi** | Sesi tetap hidup saat koneksi putus dan dilanjutkan otomatis. |
 | **OIDC/SSO** | `ssh3 ca` menerbitkan sertifikat pendek setelah login OIDC; `ssh3 login` memakai device flow atau PKCE. |
 | **Hemat sumber daya** | Profil sumber daya, batas memori, dan kompresi disesuaikan kondisi. |
+| **Perintah massal** | `ssh3 run web*,db1 uptime` menjalankan satu perintah ke banyak agent sekaligus, output diberi label per node. |
 | **Catatan sesi** | Relay dapat mencatat perintah dan layar shell agent, satu berkas per agent per hari, dengan retensi. Mati secara bawaan. |
 | **`user@host`** | Seperti `sshd`: server yang berjalan sebagai root berpindah ke user OS yang diminta (Linux/macOS). |
 
@@ -182,9 +183,50 @@ ssh3 run -l root 'web*' systemctl is-active nginx     # pola nama, satu user
 ssh3 run root@web1,deploy@db1 "df -h /"   # user per node
 ```
 
-Dikerjakan bersamaan (`-j`, bawaan 10) dengan batas waktu per node (`-t`, bawaan 60s). Tiap baris output diberi label node,
-ada ringkasan berhasil/gagal, dan exit code 1 bila ada yang gagal. Tidak ada prompt: node yang belum dikenal ditolak
-(sambungkan sekali dengan `ssh3 NODE`, atau pakai `--accept-new` bila Anda percaya). Tidak membaca stdin.
+Bentuk: `ssh3 run [opsi] TARGET PERINTAH...`. Perintah dijalankan di tiap node lewat jalur yang sama dengan `ssh3 NODE`
+(pin kunci host, relay, lalu SSH2 bila perlu), jadi tetap terenkripsi ujung ke ujung.
+
+**Target** (dipisah koma, boleh dicampur):
+
+| Penulisan | Arti |
+|---|---|
+| `web1,db1` | daftar nama node |
+| `all` | semua node yang terdaftar di relay |
+| `web*`, `db-?`, `app[12]` | pola nama (glob) terhadap node di relay |
+| `root@web1` | user khusus untuk satu node |
+
+`all` dan pola butuh `relay` di `client.yaml` (atau `--relay`) serta kunci dari `ssh3 keygen`. Pola yang tidak cocok dengan
+node mana pun dianggap salah ketik dan perintah tidak dijalankan.
+
+**Opsi:**
+
+| Opsi | Bawaan | Arti |
+|---|---|---|
+| `-l USER` | user sekarang | user untuk node yang ditulis tanpa `user@` |
+| `-j N` | 10 | jumlah node yang dikerjakan bersamaan |
+| `-t DURASI` | 60s | batas waktu per node, mis. `30s`, `5m`; `0` = tanpa batas |
+| `--accept-new` | mati | percayai node yang belum dikenal dan simpan pin-nya |
+| `-i`, `--relay`, `--relay-ca`, `--pins` | dari config | sama seperti `ssh3 NODE` |
+
+**Contoh output:**
+
+```
+$ ssh3 run -l root 'web*' systemctl is-active nginx
+web1 | active
+web2 | active
+web3 | inactive
+web3 | GAGAL: exit 3
+ssh3: 3 node, 2 berhasil, 1 gagal (web3)
+```
+
+- Tiap baris diberi label node, dan blok output satu node tidak bercampur dengan node lain (urutan antar node mengikuti
+  siapa yang selesai lebih dulu).
+- Node yang gagal, kehabisan waktu, atau tidak terjangkau tidak menghentikan node lain; semuanya tercantum di ringkasan.
+- Exit code `0` bila semua berhasil, `1` bila ada yang gagal, jadi aman dipakai di skrip dan CI.
+- Tidak ada prompt dan stdin tidak dibaca: node yang belum dikenal ditolak (sambungkan sekali dengan `ssh3 NODE`, atau
+  pakai `--accept-new` bila Anda percaya). Karena itu perintah yang menunggu input tidak cocok; berikan sebagai argumen.
+- Perintah dengan tanda kutip, pipa, atau `$` harus dikutip agar shell lokal tidak memprosesnya lebih dulu, mis.
+  `ssh3 run all "df -h / | tail -1"`.
 
 ### Catatan sesi di relay
 
