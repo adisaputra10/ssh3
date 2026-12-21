@@ -187,6 +187,11 @@ relay:
 
 Folder `ssh35` dari versi lama dipindahkan otomatis ke `ssh3` saat pertama kali dijalankan.
 
+## Arsitektur
+
+Komponen, alur handshake, relay dan agent, pemulihan sesi, SSO, dan catatan sesi digambarkan di
+[docs/ARSITEKTUR.md](docs/ARSITEKTUR.md).
+
 ## Pengujian dan benchmark
 
 ```bash
