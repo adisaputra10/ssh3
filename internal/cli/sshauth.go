@@ -37,7 +37,7 @@ func readSecret(prompt string) (string, error) {
 		return strings.TrimRight(string(out), "\r\n"), nil
 	}
 	fd := int(os.Stdin.Fd())
-	if !term.IsTerminal(fd) {
+	if !term.IsTerminal(fd) || Stdin != io.Reader(os.Stdin) {
 		return "", errors.New("butuh terminal untuk mengetik password (atau set SSH35_ASKPASS)")
 	}
 	fmt.Fprint(os.Stderr, prompt)

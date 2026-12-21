@@ -173,6 +173,19 @@ restart. Putus yang lama terdeteksi dalam sekitar 15 detik.
 
 Isi `relay` dan `relay-ca` sekali di `client.yaml` ([contoh](docs/examples/client.yaml)).
 
+### Satu perintah ke banyak node
+
+```bash
+ssh3 run web1,db1 uptime                  # daftar node
+ssh3 run all hostname                     # semua node di relay
+ssh3 run -l root 'web*' systemctl is-active nginx     # pola nama, satu user
+ssh3 run root@web1,deploy@db1 "df -h /"   # user per node
+```
+
+Dikerjakan bersamaan (`-j`, bawaan 10) dengan batas waktu per node (`-t`, bawaan 60s). Tiap baris output diberi label node,
+ada ringkasan berhasil/gagal, dan exit code 1 bila ada yang gagal. Tidak ada prompt: node yang belum dikenal ditolak
+(sambungkan sekali dengan `ssh3 NODE`, atau pakai `--accept-new` bila Anda percaya). Tidak membaca stdin.
+
 ### Catatan sesi di relay
 
 Mati secara bawaan. Aktifkan di relay saja (agent mengikuti; agent bisa menolak dengan `log-to-relay: false`):

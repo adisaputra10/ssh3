@@ -998,6 +998,7 @@ func connectSSH2(ctx context.Context, o connectOpts, p agility.Profile, user, ta
 		return 0, err
 	}
 	defer c.Close()
+	defer context.AfterFunc(ctx, func() { _ = c.Close() })() // Ctrl-C atau batas waktu `run`
 	for _, w := range c.Suite.Warnings {
 		fmt.Fprintln(stderr, "ssh3: PERINGATAN:", w)
 	}

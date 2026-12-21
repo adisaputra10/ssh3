@@ -38,7 +38,7 @@ var subcommands = map[string]Role{
 }
 
 // utility adalah subcommand klien (bukan peran daemon).
-var utility = map[string]bool{"passwd": true, "daemon": true, "login": true, "ls": true, "keygen": true, "version": true, "help": true, "connect": true, "id": true}
+var utility = map[string]bool{"passwd": true, "daemon": true, "login": true, "ls": true, "keygen": true, "version": true, "help": true, "connect": true, "id": true, "run": true}
 
 // Resolve menentukan peran dan sisa argumen. argv[0] alias menang atas subcommand.
 func Resolve(argv []string) (role Role, util string, rest []string) {
@@ -70,6 +70,7 @@ Pemakaian sehari-hari, seperti ssh:
   ssh3 keygen                           (buat identitas klien bawaan, sekali per komputer)
   ssh3 NAMA                             (node lewat relay; isi relay dan relay-ca di client.yaml)
   ssh3 ls                               (daftar node di relay)
+  ssh3 run web1,db1|web*|all PERINTAH   (satu perintah ke banyak node sekaligus)
   ssh3 daemon --config /etc/ssh3/config.yaml   (server, relay, agent sesuai berkas)
 
 Lainnya:
@@ -133,6 +134,12 @@ func Main(argv []string, stdout, stderr io.Writer) int {
 		err = runDaemon(ctx, rest, stdout, stderr)
 	case util == "login":
 		err = runLogin(ctx, rest, stdout, stderr)
+	case util == "run":
+		var exit int
+		exit, err = runMulti(ctx, rest, stdout, stderr)
+		if err == nil {
+			return exit
+		}
 	case util == "connect" || len(rest) > 0:
 		var exit int
 		exit, err = runConnect(ctx, rest, stdout, stderr)

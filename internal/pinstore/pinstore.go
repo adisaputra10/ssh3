@@ -23,6 +23,19 @@ type Entry struct {
 	FirstSeen time.Time `json:"first_seen"`
 }
 
+// fileMu menjaga tulis bersamaan dari beberapa Store dalam satu proses (`ssh3 run`).
+var fileMu sync.Mutex
+
+// reload membaca ulang berkas agar pin yang ditulis Store lain tidak tertimpa.
+func (s *Store) reload() error {
+	n, err := Open(s.path)
+	if err != nil {
+		return err
+	}
+	s.m = n.m
+	return nil
+}
+
 // Store adalah penyimpan pin berbasis berkas.
 type Store struct {
 	path string
@@ -57,8 +70,13 @@ func (s *Store) Get(host string) (Entry, bool) {
 // Set menyimpan pin dan menulis berkas secara atomik. Pin ssh35 tidak pernah diturunkan
 // otomatis ke ssh2: pemanggil harus Forget secara eksplisit.
 func (s *Store) Set(host string, e Entry) error {
+	fileMu.Lock()
+	defer fileMu.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.reload(); err != nil {
+		return err
+	}
 	if old, ok := s.m[host]; ok && old.Proto == "ssh35" && e.Proto != "ssh35" {
 		return errors.New("pinstore: pin ssh35 tidak boleh diganti ke protokol lebih lemah; gunakan Forget")
 	}
@@ -71,8 +89,13 @@ func (s *Store) Set(host string, e Entry) error {
 
 // Forget menghapus pin (tindakan eksplisit pengguna).
 func (s *Store) Forget(host string) error {
+	fileMu.Lock()
+	defer fileMu.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.reload(); err != nil {
+		return err
+	}
 	delete(s.m, host)
 	return s.save()
 }

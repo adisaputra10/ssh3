@@ -503,3 +503,42 @@ func TestBinary_SessionLogOffByDefault(t *testing.T) {
 		})
 	}
 }
+
+// `ssh3 run`: satu perintah ke banyak node lewat relay, per node diberi label, gagal dilaporkan.
+func TestBinary_RunOnManyNodes(t *testing.T) {
+	b := prepare(t)
+	cert := filepath.Join(b.dir, "multi.pem")
+	clients := filepath.Join(b.dir, "clients")
+	id, _, c := sh(t, b.bin, "id", b.user)
+	if c != 0 {
+		t.Fatal("id klien")
+	}
+	if err := os.WriteFile(clients, []byte(strings.TrimSpace(id)+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rout := startDaemon(t, "sertifikat:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--allow-any-agent", "--clients", clients)
+	raddr := field(rout.String(), "relay mendengar di udp/")
+	for _, name := range []string{"web1", "web2"} {
+		host := filepath.Join(b.dir, "host-"+name)
+		if _, e, c := sh(t, b.bin, "keygen", "-f", host); c != 0 {
+			t.Fatal(e)
+		}
+		startDaemon(t, "agent terdaftar di", b.bin, "agent", "--relay", raddr, "--relay-ca", cert, "--name", name, "--host-key", host, "--authorized-keys", b.auth)
+	}
+	base := []string{"run", "-i", b.user, "--pins", filepath.Join(b.dir, "multi.json"), "--relay", raddr, "--relay-ca", cert}
+
+	// Belum dikenal dan tanpa --accept-new: ditolak, tidak bertanya apa pun.
+	_, e, c := sh(t, b.bin, append(base, "web*", "echo", "x")...)
+	if c == 0 || !strings.Contains(e, "belum dikenal") || !strings.Contains(e, "2 gagal") {
+		t.Fatal(c, e)
+	}
+	o, e, c := sh(t, b.bin, append(base, "--accept-new", "all", "echo", "halo-semua")...)
+	if c != 0 || !strings.Contains(o, "web1 | halo-semua") || !strings.Contains(o, "web2 | halo-semua") || !strings.Contains(e, "2 berhasil") {
+		t.Fatal(c, o, e)
+	}
+	// Pin keduanya tersimpan walau ditulis bersamaan: kini tanpa --accept-new pun bisa.
+	o, e, c = sh(t, b.bin, append(base, "web1,web2,tidakada", "echo", "lagi")...)
+	if c != 1 || !strings.Contains(o, "web1     | lagi") || !strings.Contains(o, "web2     | lagi") || !strings.Contains(e, "1 gagal (tidakada)") {
+		t.Fatal(c, o, e)
+	}
+}
