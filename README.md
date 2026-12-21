@@ -169,6 +169,32 @@ ssh3 ls                  # daftar node, hostname, dan uptime
 ssh3 user@web1           # lewat nama node atau hostname agent
 ```
 
+#### Token pendaftaran agent
+
+Secara bawaan relay hanya menerima agent yang Device ID-nya ada di `agents`. Tambahkan token supaya agent juga harus
+membuktikan rahasia bersama saat mendaftar:
+
+```bash
+ssh3 token > relay.token     # token acak 256 bit; di relay: chmod 600 relay.token
+```
+
+```yaml
+relay:
+  token-file: relay.token     # satu token per baris; beberapa token = rotasi tanpa putus
+agent:
+  relay-token-file: relay.token   # salin berkas yang sama ke mesin agent
+```
+
+(atau `token: ...` di relay dan `relay-token: ...` di agent; token minimal 16 karakter.)
+
+- Token **hanya** diperiksa saat agent mendaftar. `ssh3 ls`, `ssh3 NAMA`, `ssh3 run`, dan catatan sesi tidak berubah dan
+  tidak butuh token. Relay tanpa token berperilaku seperti sebelumnya.
+- Token tidak dikirim apa adanya: agent mengirim HMAC atas rahasia koneksi TLS, jadi relay palsu tidak mendapat token dan
+  bukti tidak bisa dipakai ulang di koneksi lain. Token tetap perlu dijaga seperti kata sandi; `agents` tetap berlaku.
+- Agent tanpa token atau dengan token salah mencatat `relay menolak: token salah atau belum diisi` dan mencoba lagi.
+- Rotasi: tambahkan token baru di `token-file` relay (dua baris), ganti di semua agent, lalu hapus token lama.
+  Relay membaca berkas saat start, jadi restart relay setelah mengubahnya.
+
 Agent menyambung ulang sendiri bila internet atau relay terputus (jeda 0,5 sampai 5 detik antar percobaan); tidak perlu
 restart. Putus yang lama terdeteksi dalam sekitar 15 detik.
 

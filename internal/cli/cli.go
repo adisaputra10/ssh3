@@ -38,7 +38,7 @@ var subcommands = map[string]Role{
 }
 
 // utility adalah subcommand klien (bukan peran daemon).
-var utility = map[string]bool{"passwd": true, "daemon": true, "login": true, "ls": true, "keygen": true, "version": true, "help": true, "connect": true, "id": true, "run": true}
+var utility = map[string]bool{"passwd": true, "daemon": true, "login": true, "ls": true, "keygen": true, "version": true, "help": true, "connect": true, "id": true, "run": true, "token": true}
 
 // Resolve menentukan peran dan sisa argumen. argv[0] alias menang atas subcommand.
 func Resolve(argv []string) (role Role, util string, rest []string) {
@@ -77,8 +77,9 @@ Lainnya:
   ssh3 keygen -f FILE [-t mldsa65-ed25519|mldsa44-ed25519|mldsa65-rsa3072|ed25519|rsa3072]
   ssh3 id FILE                       cetak Device ID sebuah kunci
   ssh3 server --host-key FILE --authorized-keys FILE [--listen 127.0.0.1:2222]
-  ssh3 relay   --agents FILE [--clients FILE] [--listen ADDR] [--cert-out FILE]
-  ssh3 agent   --relay R[,R2] --relay-ca F --host-key F --authorized-keys F [--name web1] [--audit-log F]
+  ssh3 token                         cetak token acak untuk relay (token-file) dan agent (relay-token-file)
+  ssh3 relay   --agents FILE [--clients FILE] [--listen ADDR] [--cert-out FILE] [--token-file F]
+  ssh3 agent   --relay R[,R2] --relay-ca F --host-key F --authorized-keys F [--name web1] [--audit-log F] [--relay-token-file F]
   ssh3 ls      -i KEY --relay R --relay-ca FILE
   ssh3 connect -i KEY --relay R[,R2] --relay-ca F [--accept-new] NAMA|d35-... [PERINTAH...]  (tanpa perintah = shell)
   ssh3 connect -i KEY [--host-id d35-... | --accept-new] [-v] HOST:PORT PERINTAH...
@@ -120,6 +121,8 @@ func Main(argv []string, stdout, stderr io.Writer) int {
 		err = keygen(rest, stdout, stderr)
 	case util == "id":
 		err = printID(rest, stdout)
+	case util == "token":
+		err = newToken(stdout)
 	case role == RoleServer:
 		err = runServer(ctx, rest, stdout, stderr)
 	case role == RoleAgent:

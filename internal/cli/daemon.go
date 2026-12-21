@@ -51,7 +51,7 @@ func daemonArgs(path string, section map[string]any) (args []string, enabled boo
 		if err != nil {
 			return nil, false, fmt.Errorf("%s: %w", key, err)
 		}
-		isPath := slices.Contains([]string{"host-key", "authorized-keys", "agents", "clients", "trusted-ca", "cert-out", "audit-log", "password-file", "relay-ca", "log-dir"}, key)
+		isPath := slices.Contains([]string{"host-key", "authorized-keys", "agents", "clients", "trusted-ca", "cert-out", "audit-log", "password-file", "relay-ca", "log-dir", "token-file", "relay-token-file"}, key)
 		if isPath && value != "" && !filepath.IsAbs(value) {
 			value = filepath.Join(filepath.Dir(path), value)
 		}

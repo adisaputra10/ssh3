@@ -11,6 +11,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -481,6 +482,8 @@ func runRelay(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	logDays := fs.Int("log-days", 30, "simpan catatan sesi selama N hari")
 	clientsFile := fs.String("clients", "", "Device ID klien yang boleh menjalankan ls")
 	trustedCA := fs.String("trusted-ca", "", "kunci publik CA: pemegang sertifikatnya boleh ls")
+	token := fs.String("token", "", "token pendaftaran agent; beberapa dipisah koma (rotasi). Hanya untuk agent mendaftar")
+	tokenFile := fs.String("token-file", "", "berkas token pendaftaran agent, satu per baris (# = komentar)")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -488,6 +491,12 @@ func runRelay(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		return usagef("butuh konfigurasi eksplisit: tepat satu dari --agents FILE atau --allow-any-agent")
 	}
 	cfg := control.Config{}
+	// Token hanya menjaga pendaftaran agent; ls, klien, dan catatan sesi tidak memakainya.
+	tokens, err := loadTokens(*token, *tokenFile)
+	if err != nil {
+		return err
+	}
+	cfg.Tokens = tokens
 	// `ls` boleh bagi klien di --clients dan bagi agent yang terdaftar di --agents.
 	viewers := map[string]bool{}
 	if *agentsFile != "" {
@@ -526,6 +535,9 @@ func runRelay(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		return err
 	}
 	defer pc.Close()
+	if len(tokens) > 0 {
+		fmt.Fprintf(stdout, "pendaftaran agent butuh token (%d token aktif)\n", len(tokens))
+	}
 	auth := *authority
 	if auth == "" {
 		if pc.LocalAddr().(*net.UDPAddr).IP.IsUnspecified() {
@@ -569,6 +581,52 @@ func runRelay(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	case err := <-errc:
 		return err
 	}
+}
+
+// newToken mencetak token acak 256 bit.
+func newToken(stdout io.Writer) error {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return err
+	}
+	fmt.Fprintln(stdout, base64.RawURLEncoding.EncodeToString(b))
+	return nil
+}
+
+// loadTokens menggabungkan token dari opsi dan berkas. Token kosong atau pendek ditolak: token yang
+// mudah ditebak sama dengan tanpa token.
+func loadTokens(inline, file string) ([]string, error) {
+	var out []string
+	add := func(t string) error {
+		if t = strings.TrimSpace(t); t == "" || strings.HasPrefix(t, "#") {
+			return nil
+		}
+		if len(t) < 16 {
+			return usagef("token minimal 16 karakter (buat dengan `ssh3 token`)")
+		}
+		out = append(out, t)
+		return nil
+	}
+	for _, t := range splitList(inline) {
+		if err := add(t); err != nil {
+			return nil, err
+		}
+	}
+	if file != "" {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		for _, line := range strings.Split(string(b), "\n") {
+			if err := add(line); err != nil {
+				return nil, err
+			}
+		}
+		if len(out) == 0 && inline == "" {
+			return nil, usagef("%s: tidak ada token", file)
+		}
+	}
+	return out, nil
 }
 
 func splitList(s string) []string {
@@ -700,6 +758,8 @@ func runAgent(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	relay := fs.String("relay", "", "relay host:port; beberapa dipisah koma (failover)")
 	caFile := fs.String("relay-ca", "", "sertifikat relay (PEM, boleh gabungan)")
 	name := fs.String("name", "", "nama node")
+	relayToken := fs.String("relay-token", "", "token untuk mendaftar ke relay yang mewajibkannya")
+	relayTokenFile := fs.String("relay-token-file", "", "berkas berisi token relay (satu baris)")
 	logRelay := fs.Bool("log-to-relay", true, "izinkan relay meminta catatan perintah dan layar shell (relay yang mengaktifkan; false = agent menolak)")
 	if err := parse(fs, args); err != nil {
 		return err
@@ -710,7 +770,14 @@ func runAgent(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	if *name != "" && !control.ValidName(*name) {
 		return usagef("nama node tidak valid: huruf kecil, angka, titik, strip")
 	}
-	ag := &control.Agent{Name: *name}
+	ag := &control.Agent{Name: *name, Token: strings.TrimSpace(*relayToken)}
+	if *relayTokenFile != "" {
+		ts, err := loadTokens("", *relayTokenFile)
+		if err != nil {
+			return err
+		}
+		ag.Token = ts[0]
+	}
 	if *logRelay {
 		o.trace = relayTrace(ag.Log)
 	}

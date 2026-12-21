@@ -542,3 +542,62 @@ func TestBinary_RunOnManyNodes(t *testing.T) {
 		t.Fatal(c, o, e)
 	}
 }
+
+// Token relay hanya menjaga pendaftaran agent: tanpa token agent ditolak, dengan token jalan, dan
+// ls serta connect tidak butuh token.
+func TestBinary_RelayTokenGuardsOnlyAgentRegistration(t *testing.T) {
+	b := prepare(t)
+	cert := filepath.Join(b.dir, "relay.pem")
+	agents := filepath.Join(b.dir, "agents")
+	clients := filepath.Join(b.dir, "clients")
+	uid, _, _ := sh(t, b.bin, "id", b.user)
+	os.WriteFile(agents, []byte(b.hostID+" bertoken\n"), 0o600)
+	os.WriteFile(clients, []byte(strings.TrimSpace(uid)+"\n"), 0o600)
+	tok, _, _ := sh(t, b.bin, "token")
+	tok = strings.TrimSpace(tok)
+	if len(tok) < 40 {
+		t.Fatalf("token terlalu pendek: %q", tok)
+	}
+	tokFile := filepath.Join(b.dir, "relay.token")
+	os.WriteFile(tokFile, []byte("# token relay\n"+tok+"\n"), 0o600)
+	rout := startDaemon(t, "sertifikat:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--agents", agents, "--clients", clients, "--token-file", tokFile)
+	raddr := field(rout.String(), "relay mendengar di udp/")
+
+	// Tanpa token (dan token salah): ditolak dengan pesan yang jelas.
+	for _, extra := range [][]string{nil, {"--relay-token", "salah-salah-salah-salah"}} {
+		args := append([]string{"agent", "--relay", raddr, "--relay-ca", cert, "--name", "bertoken", "--host-key", b.host, "--authorized-keys", b.auth}, extra...)
+		bad := exec.Command(b.bin, args...)
+		out := &syncBuf{}
+		bad.Stdout, bad.Stderr = out, out
+		if err := bad.Start(); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < 50 && !strings.Contains(out.String(), "token salah"); i++ {
+			time.Sleep(100 * time.Millisecond)
+		}
+		bad.Process.Kill()
+		bad.Wait()
+		if !strings.Contains(out.String(), "token salah atau belum diisi") || strings.Contains(out.String(), "terdaftar di") {
+			t.Fatalf("agent tanpa token sah harus ditolak: %s", out.String())
+		}
+	}
+	if o, _, _ := sh(t, b.bin, "ls", "-i", b.user, "--relay", raddr, "--relay-ca", cert); strings.Contains(o, "bertoken") {
+		t.Fatal("agent tanpa token tidak boleh muncul di ls: ", o)
+	}
+
+	// Dengan token: terdaftar; ls dan connect tidak butuh token.
+	startDaemon(t, "agent terdaftar di", b.bin, "agent", "--relay", raddr, "--relay-ca", cert, "--name", "bertoken", "--host-key", b.host, "--authorized-keys", b.auth, "--relay-token-file", tokFile)
+	o, e, c := sh(t, b.bin, "ls", "-i", b.user, "--relay", raddr, "--relay-ca", cert)
+	if c != 0 || !strings.Contains(o, "bertoken") {
+		t.Fatal(c, o, e)
+	}
+	o, e, c = sh(t, b.bin, "connect", "-i", b.user, "--host-id", b.hostID, "--pins", filepath.Join(b.dir, "p.json"),
+		"--relay", raddr, "--relay-ca", cert, "bertoken", "echo", "lewat-token")
+	if c != 0 || !strings.Contains(o, "lewat-token") {
+		t.Fatal(c, o, e)
+	}
+	// Token pendek ditolak di relay.
+	if _, e, c := sh(t, b.bin, "relay", "--allow-any-agent", "--token", "pendek"); c != 2 || !strings.Contains(e, "16 karakter") {
+		t.Fatal(c, e)
+	}
+}

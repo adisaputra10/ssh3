@@ -19,11 +19,15 @@ relay:                        # titik temu publik untuk agent dan klien
   # log-days: 30              # berkas lebih lama dihapus
   agents: agents              # baris: "d35-... nama"
   clients: clients            # Device ID klien yang boleh `ssh3 ls`, satu per baris
+  # Token pendaftaran agent (hapus tanda #). Buat dengan `ssh3 token`; satu per baris, beberapa = rotasi.
+  # Hanya menjaga agent yang mendaftar; ls, klien, dan fitur lain tidak butuh token.
+  # token-file: relay.token
 
 agent:                        # node tanpa port masuk
   enabled: false
   relay: relay.contoh.com:4433
   relay-ca: relay.pem
+  # relay-token-file: relay.token   # token yang sama dengan token-file di relay (chmod 600)
   name: web1
   # log-to-relay: false      # tolak catatan sesi walau relay memintanya (default: ikut permintaan relay)
   host-key: host

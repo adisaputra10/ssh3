@@ -48,9 +48,14 @@ func key(t testing.TB) *identity.Key {
 
 func setup(t *testing.T, allowAgent func(string) bool) *world {
 	t.Helper()
+	return setupTokens(t, allowAgent, nil)
+}
+
+func setupTokens(t *testing.T, allowAgent func(string) bool, tokens []string) *world {
+	t.Helper()
 	w := &world{host: key(t), client: key(t), m: telemetry.New()}
 	rtls := tu.SelfSignedTLS(t)
-	w.relay = control.New(control.Config{TLS: rtls, AllowAgent: allowAgent, Metrics: w.m, Tap: func(d string, p []byte) {
+	w.relay = control.New(control.Config{TLS: rtls, AllowAgent: allowAgent, Tokens: tokens, Metrics: w.m, Tap: func(d string, p []byte) {
 		w.tapMu.Lock()
 		w.tapped.Write(p)
 		w.tapMu.Unlock()
@@ -287,5 +292,47 @@ func TestFR306_ResumeThroughRelay(t *testing.T) {
 	b = make([]byte, 3)
 	if _, err := io.ReadFull(ch, b); err != nil || string(b) != "dua" {
 		t.Fatalf("%q %v", b, err)
+	}
+}
+
+// Token hanya menjaga pendaftaran agent; relay tanpa token tetap menerima agent tanpa token.
+func TestRelayToken_OnlyGuardsAgentRegistration(t *testing.T) {
+	w := setupTokens(t, nil, []string{"token-rahasia-1234567", "token-baru-1234567890"})
+	for name, tok := range map[string]string{"tanpa": "", "salah": "token-salah-1234567890"} {
+		ag := &control.Agent{Key: w.host, TLS: w.relayTLS, Token: tok}
+		_, _, err := ag.Connect(ctx, w.relayAddr)
+		if err == nil || !strings.Contains(err.Error(), "token") {
+			t.Fatalf("%s: agent harus ditolak karena token: %v", name, err)
+		}
+	}
+	if w.relay.AgentCount() != 0 {
+		t.Fatal("agent tanpa token yang benar tidak boleh terdaftar")
+	}
+	// Token lama dan baru sama-sama sah (rotasi); fitur lain tidak ikut terkunci.
+	for _, tok := range []string{"token-rahasia-1234567", "token-baru-1234567890"} {
+		ag := &control.Agent{Key: w.host, TLS: w.relayTLS, Token: tok}
+		_, closeFn, err := ag.Connect(ctx, w.relayAddr)
+		if err != nil {
+			t.Fatalf("token sah ditolak: %v", err)
+		}
+		closeFn()
+	}
+	ag := &control.Agent{Key: w.host, TLS: w.relayTLS, Token: "token-rahasia-1234567"}
+	vc, closeFn, err := ag.Connect(ctx, w.relayAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeFn()
+	go w.srv.Serve(vc)
+	defer w.srv.Close()
+	for i := 0; i < 100 && !w.relay.HasAgent(w.host.Public().DeviceID()); i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	s, err := w.dial(t, w.host.Public().DeviceID())
+	if err != nil {
+		t.Fatalf("klien tidak butuh token: %v", err)
+	}
+	if exit, out, _, err := s.Exec(ctx, "hi"); err != nil || exit != 0 || string(out) != "relay:hi" {
+		t.Fatalf("exit=%d out=%q err=%v", exit, out, err)
 	}
 }

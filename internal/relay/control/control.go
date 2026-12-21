@@ -6,6 +6,9 @@ package control
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
@@ -45,6 +48,17 @@ const (
 // HName membawa nama node saat agent mendaftar.
 const HName = "Ssh35-Node-Name"
 
+// HToken membawa bukti token relay. Isinya HMAC-SHA256 atas exporter koneksi TLS, bukan token itu
+// sendiri: relay palsu tidak mendapat token, dan bukti tidak bisa dipakai ulang di koneksi lain.
+const HToken = "Ssh35-Token"
+
+func tokenProof(token string, exporter []byte) string {
+	m := hmac.New(sha256.New, []byte(token))
+	m.Write([]byte("ssh3-relay-token\x00"))
+	m.Write(exporter)
+	return base64.RawStdEncoding.EncodeToString(m.Sum(nil))
+}
+
 var nameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,62}$`)
 
 // ValidName memeriksa nama node: huruf kecil, angka, titik, strip; tidak berawalan "d35-".
@@ -73,6 +87,9 @@ type Config struct {
 	Authority string
 	// AllowAgent memutuskan Device ID mana yang boleh mendaftar (nil = semua).
 	AllowAgent func(deviceID string) bool
+	// Tokens: bila diisi, agent wajib membuktikan salah satu token ini untuk mendaftar (beberapa
+	// token = rotasi tanpa putus). Kosong = tanpa token.
+	Tokens []string
 	// AllowName memutuskan apakah ID boleh memakai nama (nil = siapa cepat selama nama bebas).
 	AllowName func(deviceID, name string) bool
 	// AllowList memutuskan siapa yang boleh melihat daftar node; nil = ls dimatikan.
@@ -256,9 +273,32 @@ func (r *Relay) mayList(req *http.Request, pub *identity.PublicKey) bool {
 	return err == nil && c.Verify(r.cfg.TrustedCAs, time.Now(), pub) == nil
 }
 
+// tokenOK memeriksa bukti token; tanpa Tokens selalu benar. Dibandingkan dalam waktu tetap.
+func (r *Relay) tokenOK(req *http.Request) bool {
+	if len(r.cfg.Tokens) == 0 {
+		return true
+	}
+	exp, err := req.TLS.ExportKeyingMaterial(wire.ExporterAuth, nil, 32)
+	if err != nil {
+		return false
+	}
+	got := []byte(req.Header.Get(HToken))
+	ok := false
+	for _, t := range r.cfg.Tokens {
+		if subtle.ConstantTimeCompare(got, []byte(tokenProof(t, exp))) == 1 {
+			ok = true
+		}
+	}
+	return ok
+}
+
 func (r *Relay) register(w http.ResponseWriter, req *http.Request) {
 	pub := r.proof(w, req, "ssh35-agent-register")
 	if pub == nil {
+		return
+	}
+	if !r.tokenOK(req) {
+		r.deny(w, 401, "bad_token") // token salah, kosong, atau agent tanpa token
 		return
 	}
 	id := pub.DeviceID()
@@ -392,10 +432,12 @@ type Agent struct {
 	TLS *tls.Config
 	// Name adalah nama node opsional.
 	Name string
+	// Token dibuktikan ke relay yang mewajibkan token; kosong = tanpa token.
+	Token string
 }
 
 // hello membuka koneksi ke relay dan mengirim CONNECT berbukti kunci.
-func hello(ctx context.Context, relayAddr string, tlsCfg *tls.Config, key *identity.Key, proto, purpose, name string, cert []byte) (*quic.Conn, *http3.RequestStream, http.Header, error) {
+func hello(ctx context.Context, relayAddr string, tlsCfg *tls.Config, key *identity.Key, proto, purpose, name, token string, cert []byte) (*quic.Conn, *http3.RequestStream, http.Header, error) {
 	tlsConf := tlsCfg.Clone()
 	tlsConf.NextProtos = []string{http3.NextProtoH3}
 	qc, err := quic.DialAddr(ctx, relayAddr, tlsConf, &quic.Config{EnableDatagrams: true, InitialPacketSize: outerPacketSize, KeepAlivePeriod: 5 * time.Second, MaxIdleTimeout: 15 * time.Second})
@@ -442,6 +484,9 @@ func hello(ctx context.Context, relayAddr string, tlsCfg *tls.Config, key *ident
 			req.Header.Set(HHostname, h)
 		}
 	}
+	if token != "" {
+		req.Header.Set(HToken, tokenProof(token, exp))
+	}
 	if len(cert) > 0 {
 		req.Header.Set(wire.HCert, base64.RawStdEncoding.EncodeToString(cert))
 	}
@@ -453,13 +498,16 @@ func hello(ctx context.Context, relayAddr string, tlsCfg *tls.Config, key *ident
 		return fail(err)
 	}
 	if resp.StatusCode != 200 {
+		if resp.StatusCode == 401 && proto == ProtoAgent {
+			return fail(fmt.Errorf("relay menolak: token salah atau belum diisi (relay-token)"))
+		}
 		return fail(fmt.Errorf("relay menolak: %s", resp.Status))
 	}
 	return qc, rs, resp.Header, nil
 }
 
 func (a *Agent) connect(ctx context.Context, relayAddr string) (*data.VConn, *quic.Conn, io.Writer, error) {
-	qc, rs, hdr, err := hello(ctx, relayAddr, a.TLS, a.Key, ProtoAgent, "ssh35-agent-register", a.Name, nil)
+	qc, rs, hdr, err := hello(ctx, relayAddr, a.TLS, a.Key, ProtoAgent, "ssh35-agent-register", a.Name, a.Token, nil)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -518,7 +566,7 @@ func (a *Agent) Run(ctx context.Context, relayAddr string, serve func(net.Packet
 
 // List mengambil daftar node dari relay.
 func List(ctx context.Context, relayAddr string, relayTLS *tls.Config, key *identity.Key, cert []byte) ([]Node, error) {
-	qc, rs, _, err := hello(ctx, relayAddr, relayTLS, key, ProtoList, "ssh35-ls", "", cert)
+	qc, rs, _, err := hello(ctx, relayAddr, relayTLS, key, ProtoList, "ssh35-ls", "", "", cert)
 	if err != nil {
 		return nil, err
 	}
