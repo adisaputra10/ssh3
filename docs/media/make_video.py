@@ -2,15 +2,19 @@
 
 Pemakaian: python docs/media/make_video.py        (perlu Pillow dan ffmpeg)
 Suara:     narasi bahasa Indonesia dibuat bila paket `edge-tts` terpasang (pip install edge-tts; teks narasi
-           dikirim ke layanan suara Microsoft). Tanpa itu video dibuat bisu. GIF selalu tanpa suara.
+           dikirim ke layanan suara Microsoft). Musik latar disintesis skrip ini sendiri. GIF selalu tanpa suara.
 Opsi:      --still DETIK FILE.png                  (simpan satu frame untuk diperiksa)
 Angka benchmark diambil dari docs/BENCHMARK-ULANG-2026-12-20.md.
 """
+import array
 import importlib.util
+import math
 import os
 import subprocess
 import sys
 import tempfile
+import time
+import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -325,7 +329,14 @@ def narrate(folder):
     clips, start = [], 0
     for i, ((fn, dur), line) in enumerate(zip(SCENES, NARRATION)):
         f = os.path.join(folder, f"n{i}.mp3")
-        subprocess.run([sys.executable, "-m", "edge_tts", "--voice", VOICE, "--text", line, "--write-media", f], check=True)
+        for attempt in range(5):  # layanan kadang menjawab 503 sesaat
+            r = subprocess.run([sys.executable, "-m", "edge_tts", "--voice", VOICE, "--text", line, "--write-media", f],
+                               capture_output=True)
+            if r.returncode == 0:
+                break
+            time.sleep(3 * (attempt + 1))
+        else:
+            raise SystemExit("edge-tts gagal: " + r.stderr.decode(errors="replace")[-300:])
         length = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                                                 "-of", "csv=p=0", f]))
         dur = max(dur, int(length + 1.6))
@@ -336,15 +347,51 @@ def narrate(folder):
     return clips
 
 
-def add_audio(video, clips):
-    cmd, chains = ["ffmpeg", "-y", "-loglevel", "error", "-i", video], []
+def make_music(path, seconds, rate=22050):
+    """Musik latar asli: pad lembut C - Am - F - G dan arpeggio pelan."""
+    def hz(n):  # nomor MIDI ke Hz
+        return 440.0 * 2 ** ((n - 69) / 12)
+
+    chords = [(48, 60, 64, 67), (45, 57, 60, 64), (41, 57, 60, 65), (43, 55, 59, 62)]
+    bar, tau = 4.0, 2 * math.pi
+    out = array.array("h", bytes(2 * int(seconds * rate)))
+    for i in range(len(out)):
+        t = i / rate
+        k, u = int(t // bar), t % bar
+        notes = chords[k % len(chords)]
+        env = min(1.0, u / .8, (bar - u) / .8)
+        v = sum(math.sin(tau * hz(n) * t) + .25 * math.sin(tau * 2 * hz(n) * t) for n in notes) * env * .09
+        step = u % .5
+        f = hz(notes[1 + int(u / .5) % 3] + 12)
+        v += math.sin(tau * f * t) * math.exp(-6 * step) * min(1.0, step / .01) * .16
+        fade = min(1.0, t / 2, (seconds - t) / 3)
+        out[i] = int(max(-1.0, min(1.0, v * fade)) * 26000)
+    if sys.byteorder == "big":
+        out.byteswap()
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(out.tobytes())
+
+
+def add_audio(video, music, clips):
+    """Gabungkan musik latar dan narasi; musik mengecil sendiri saat narasi berbunyi."""
+    cmd, chains = ["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", music], []
     for i, (f, at) in enumerate(clips):
         cmd += ["-i", f]
-        chains.append(f"[{i + 1}:a]adelay={int(at * 1000)}:all=1[a{i}]")
-    chains.append("".join(f"[a{i}]" for i in range(len(clips))) + f"amix=inputs={len(clips)}:normalize=0,apad[a]")
+        chains.append(f"[{i + 2}:a]adelay={int(at * 1000)}:all=1[a{i}]")
+    if clips:
+        chains.append("".join(f"[a{i}]" for i in range(len(clips)))
+                      + f"amix=inputs={len(clips)}:normalize=0,apad,aresample=44100,asplit[voice][key]")
+        chains.append("[1:a]aresample=44100,volume=0.45[bg]")
+        chains.append("[bg][key]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=600[duck]")
+        chains.append("[duck][voice]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]")
+    else:
+        chains.append("[1:a]aresample=44100,volume=0.6[a]")
     out = video + ".audio.mp4"
     cmd += ["-filter_complex", ";".join(chains), "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac",
-            "-b:a", "96k", "-shortest", "-movflags", "+faststart", out]
+            "-b:a", "128k", "-shortest", "-movflags", "+faststart", out]
     subprocess.run(cmd, check=True)
     os.replace(out, video)
 
@@ -383,8 +430,9 @@ def main():
     p.stdin.close()
     if p.wait():
         raise SystemExit("ffmpeg gagal")
-    if clips:
-        add_audio(mp4, clips)
+    music = os.path.join(tmp.name, "music.wav")
+    make_music(music, TOTAL)
+    add_audio(mp4, music, clips)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mp4, "-vf",
                     "fps=8,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];"
                     "[b][p]paletteuse=dither=none:diff_mode=rectangle", "-loop", "0", gif], check=True)
