@@ -421,6 +421,10 @@ func hello(ctx context.Context, relayAddr string, tlsCfg *tls.Config, key *ident
 	if err != nil {
 		return fail(err)
 	}
+	// ReadResponse tidak mengenal ctx: tanpa ini relay yang tidak pernah membalas (tetapi koneksinya
+	// tetap hidup) membuat agent menunggu selamanya alih-alih mencoba lagi.
+	stop := context.AfterFunc(ctx, func() { _ = qc.CloseWithError(0, "timeout") })
+	defer stop()
 	rs, err := hc.OpenRequestStream(ctx)
 	if err != nil {
 		return fail(err)

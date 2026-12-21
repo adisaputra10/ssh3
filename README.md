@@ -168,6 +168,9 @@ ssh3 ls                  # daftar node, hostname, dan uptime
 ssh3 user@web1           # lewat nama node atau hostname agent
 ```
 
+Agent menyambung ulang sendiri bila internet atau relay terputus (jeda 0,5 sampai 5 detik antar percobaan); tidak perlu
+restart. Putus yang lama terdeteksi dalam sekitar 15 detik.
+
 Isi `relay` dan `relay-ca` sekali di `client.yaml` ([contoh](docs/examples/client.yaml)).
 
 ### Catatan sesi di relay
