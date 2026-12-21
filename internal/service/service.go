@@ -179,7 +179,7 @@ func OSExec(ctx context.Context, cmd string, stdin io.Reader, stdout, stderr io.
 	} else {
 		c = exec.CommandContext(ctx, "sh", "-c", cmd)
 	}
-	if a := accountFrom(ctx); a != nil {
+	if a := sessionAccount(ctx); a != nil {
 		c = exec.CommandContext(ctx, a.Shell, "-c", cmd) // seperti sshd: shell milik user
 		runAs(c, a)
 	}

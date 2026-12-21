@@ -57,9 +57,18 @@ func pipeShell(ctx context.Context, stdin io.Reader, stdout io.Writer) (uint32, 
 	return waitExit(c.Wait())
 }
 
-// shellCommand: shell milik akun yang diminta, atau shell proses server.
+// sessionAccount: akun yang diminta klien, atau akun proses server sendiri. Tanpa yang kedua,
+// layanan systemd (tanpa SHELL/HOME) memberi /bin/sh di "/" alih-alih login shell user (beda dari sshd).
+func sessionAccount(ctx context.Context) *Account {
+	if a := accountFrom(ctx); a != nil {
+		return a
+	}
+	return selfAccount()
+}
+
+// shellCommand: login shell akun sesi; di Windows shell proses server.
 func shellCommand(ctx context.Context) *exec.Cmd {
-	a := accountFrom(ctx)
+	a := sessionAccount(ctx)
 	if a == nil {
 		return exec.CommandContext(ctx, shellPath())
 	}

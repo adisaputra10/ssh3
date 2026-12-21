@@ -20,3 +20,5 @@ func checkOwned(string, uint32) error { return errors.New("tidak didukung") }
 func runAs(*exec.Cmd, *Account) {}
 
 func loginShellCmd(*exec.Cmd) {}
+
+func selfAccount() *Account { return nil }

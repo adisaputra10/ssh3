@@ -38,6 +38,19 @@ func LookupAccount(name string) (*Account, error) {
 	return a, nil
 }
 
+// selfAccount: akun proses ini; nil bila tidak bisa dibaca (dipakai shell proses apa adanya).
+func selfAccount() *Account {
+	u, err := user.Current()
+	if err != nil {
+		return nil
+	}
+	a, err := LookupAccount(u.Username)
+	if err != nil {
+		return nil
+	}
+	return a
+}
+
 func loginShell(name string) string {
 	f, err := os.Open("/etc/passwd")
 	if err == nil {
