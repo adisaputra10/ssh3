@@ -283,50 +283,7 @@ Folder `ssh35` dari versi lama dipindahkan otomatis ke `ssh3` saat pertama kali 
 
 Satu biner menjalankan semua peran: klien, server, relay, dan agent.
 
-```mermaid
-flowchart LR
-    subgraph Klien["Komputer klien: ssh3 USER@HOST / ssh3 NAMA"]
-        C[CLI klien]
-        NEG[negotiate<br/>pilih protokol]
-        RT[router<br/>langsung atau relay]
-        PIN[(pinstore<br/>pins.json)]
-        C --> NEG --> RT
-        NEG -.-> PIN
-    end
-
-    subgraph Server["Server: ssh3 daemon, peran server"]
-        L35[Listener SSH3.5<br/>QUIC + HTTP/3, UDP 22]
-        L2[Listener SSH2<br/>x/crypto/ssh]
-        SVC[service<br/>exec, shell, PTY, SFTP<br/>user OS, audit]
-        SES[session<br/>ring buffer replay]
-        L35 --> SVC
-        L2 --> SVC
-        L35 --- SES
-    end
-
-    subgraph Relay["Relay publik: peran relay"]
-        CTL[control<br/>daftar agent, nama, ls, log]
-        DAT[data<br/>teruskan paket UDP]
-        CTL --- DAT
-    end
-
-    subgraph Agent["Mesin di balik NAT: peran agent"]
-        AG[Agent<br/>mendaftar ke relay]
-        L35A[Listener SSH3.5<br/>di atas VConn]
-        AG --> L35A --> SVCA[service]
-    end
-
-    CA[CA SSO<br/>ssh3 ca]
-    IDP[(IdP OIDC)]
-
-    RT -- "UDP 22, QUIC (langsung)" --> L35
-    NEG -- "TCP 22, SSH2 (fallback)" --> L2
-    RT -- "CONNECT-UDP" --> DAT
-    DAT -- "paket QUIC utuh" --> AG
-    AG -- "daftar + log sesi" --> CTL
-    C -. "ssh3 login" .-> CA
-    CA -.- IDP
-```
+![Arsitektur ssh3: klien, server, relay, dan agent](docs/arsitektur.png)
 
 Relay dan agent: agent hanya membuat koneksi keluar, relay hanya meneruskan paket, dan sesi tetap terenkripsi dari
 klien sampai agent.
