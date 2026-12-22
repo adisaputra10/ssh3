@@ -117,85 +117,85 @@ def arrow(p, q, color, width=3, dashed=False):
 
 
 # ---- judul ----
-text(W / 2, 16, "Arsitektur ssh3 (SSH3.5) dengan PQC", font(True, 26), TXT, "ma")
-text(W / 2, 52, "protokol, jalur, dan lapisan identitas dipisahkan", font(False, 14), MUTED, "ma")
+text(W / 2, 16, "ssh3 (SSH3.5) Architecture with PQC", font(True, 26), TXT, "ma")
+text(W / 2, 52, "protocol, path, and identity layers are kept separate", font(False, 14), MUTED, "ma")
 
 MX, MW = 40, 850  # kolom utama
 SX, SW = 920, 280  # kolom samping
 
 # 1 klien
-centered(MX, 92, MW, 84, "ssh3 CLIENT: Go, satu biner",
-         ["ssh3 USER@HOST  ·  ssh3 NAMA  ·  ssh3 run (banyak node)  ·  ssh3 ls  ·  SFTP",
+centered(MX, 92, MW, 84, "ssh3 CLIENT: Go, single binary",
+         ["ssh3 USER@HOST  ·  ssh3 NAME  ·  ssh3 run (many nodes)  ·  ssh3 ls  ·  SFTP",
           "Windows, Linux, macOS"], NAVY, NAVY_E, tsize=20)
 arrow((MX + MW / 2, 176), (MX + MW / 2, 200), MUTED)
 
 # 2 negosiasi
-centered(MX, 200, MW, 92, "Negosiasi adaptif",
-         ["Coba SSH3.5 (UDP 22) lebih dulu, SSH2 (TCP 22) bila server tidak menjawab",
-          "Pin kunci host mencatat protokol: node yang pernah SSH3.5 menolak turun ke SSH2 diam-diam"],
+centered(MX, 200, MW, 92, "Adaptive negotiation",
+         ["Tries SSH3.5 (UDP 22) first, falls back to SSH2 (TCP 22) if the server does not answer",
+          "The host-key pin records the protocol: a node that was SSH3.5 refuses a silent downgrade to SSH2"],
          GRAY, GRAY_E, tsize=18)
 arrow((MX + MW / 4, 292), (MX + MW / 4, 318), MUTED)
 arrow((MX + 3 * MW / 4, 292), (MX + 3 * MW / 4, 318), MUTED)
 
 # 3 mesin
 EW = 415
-column(MX, 318, EW, 262, "SSH2 ENGINE", "kompatibel mundur", [
-    ("Kex", "X25519 + ML-KEM-768 hibrida, bila server mendukung"),
+column(MX, 318, EW, 262, "SSH2 ENGINE", "backward compatible", [
+    ("Kex", "X25519 + ML-KEM-768 hybrid, if the server supports it"),
     ("Host key", "Ed25519 / RSA-SHA2"),
     ("Cipher", "AES-GCM / ChaCha20"),
-    ("Autentikasi", "kunci ~/.ssh, kunci ssh3, kata sandi"),
+    ("Authentication", "~/.ssh keys, ssh3 keys, password"),
 ], BLUE, BLUE_E, BLUE_I)
-column(MX + MW - EW, 318, EW, 262, "SSH3.5 ENGINE", "post-quantum bawaan", [
-    ("TLS 1.3", "X25519MLKEM768 (hibrida X25519 + ML-KEM-768)"),
-    ("Identitas", "komposit ML-DSA-65 + Ed25519, Device ID = hash kunci"),
+column(MX + MW - EW, 318, EW, 262, "SSH3.5 ENGINE", "post-quantum by default", [
+    ("TLS 1.3", "X25519MLKEM768 (hybrid X25519 + ML-KEM-768)"),
+    ("Identity", "composite ML-DSA-65 + Ed25519, Device ID = key hash"),
     ("Transport", "QUIC + HTTP/3, UDP"),
-    ("Cipher", "AES-GCM / ChaCha20; pemulihan sesi (ring buffer replay)"),
+    ("Cipher", "AES-GCM / ChaCha20; session resume (replay ring buffer)"),
 ], GREEN, GREEN_E, GREEN_I)
 arrow((MX + EW / 2, 580), (MX + EW / 2, 612), MUTED)
 arrow((MX + MW - EW / 2, 580), (MX + MW - EW / 2, 612), MUTED)
 
 # 4 router
-centered(MX, 612, MW, 70, "Router jalur",
-         ["SSH3.5: langsung dulu, lewat relay bila gagal (jaringan yang gagal diingat)  ·  SSH2: hanya langsung"],
+centered(MX, 612, MW, 70, "Path router",
+         ["SSH3.5: direct first, via relay if that fails (failed networks are remembered)  ·  SSH2: direct only"],
          GRAY, GRAY_E, tsize=18)
 arrow((MX + EW / 2, 682), (MX + EW / 2, 710), MUTED)
 arrow((MX + MW - EW / 2, 682), (MX + MW - EW / 2, 710), MUTED)
 
 # 5 jalur
-column(MX, 710, EW, 172, "JALUR LANGSUNG", "tanpa gateway", [
+column(MX, 710, EW, 172, "DIRECT PATH", "no gateway", [
     ("SSH3.5", "22/UDP"),
     ("SSH2", "22/TCP"),
 ], BLUE, BLUE_E, BLUE_I)
-column(MX + MW - EW, 710, EW, 172, "JALUR RELAY", "hanya SSH3.5, UDP bebas (mis. 4433)", [
-    ("Relay buta", "CONNECT-UDP: hanya meneruskan paket, tanpa kunci sesi"),
-    ("Sesi QUIC ujung ke ujung", "klien ↔ agent, bersarang di dalam datagram relay"),
+column(MX + MW - EW, 710, EW, 172, "RELAY PATH", "SSH3.5 only, any UDP port (e.g. 4433)", [
+    ("Blind relay", "CONNECT-UDP: only forwards packets, holds no session keys"),
+    ("End-to-end QUIC session", "client ↔ agent, nested inside relay datagrams"),
 ], AMBER, AMBER_E, "#52390d")
 
 # 6 tujuan
-centered(MX, 960, EW, 130, "SERVER TUJUAN",
-         ["OpenSSH / sshd (SSH2)", "ssh3 server: SSH3.5 di 22/UDP, SSH2 di 22/TCP, user OS, audit"],
+centered(MX, 960, EW, 130, "TARGET SERVER",
+         ["OpenSSH / sshd (SSH2)", "ssh3 server: SSH3.5 on 22/UDP, SSH2 on 22/TCP, OS users, audit"],
          GRAY, GRAY_E, tsize=17)
-centered(MX + MW - EW, 960, EW, 130, "ssh3 AGENT (di balik NAT)",
-         ["tanpa port masuk, koneksi keluar ke relay", "mendaftar dengan Device ID + token, lalu melayani sesi"],
+centered(MX + MW - EW, 960, EW, 130, "ssh3 AGENT (behind NAT)",
+         ["no inbound port, outbound connection to the relay", "registers with Device ID + token, then serves sessions"],
          PURPLE, PURPLE_E, tsize=17)
 arrow((MX + EW / 2, 882), (MX + EW / 2, 960), BLUE_E)
 # relay <-> agent
 ax = MX + MW - EW
 arrow((ax + 40, 960), (ax + 40, 882), PURPLE_E)  # agent -> relay (keluar)
-text(ax + 54, 898, "agent menyambung KELUAR", font(True, 12), PURPLE_E)
-text(ax + 54, 915, "daftar + token + log sesi", font(False, 12), PURPLE_E)
+text(ax + 54, 898, "outbound from agent", font(True, 12), PURPLE_E)
+text(ax + 54, 915, "register + token + log", font(False, 12), PURPLE_E)
 arrow((ax + EW - 40, 882), (ax + EW - 40, 960), AMBER_E)  # paket ke agent
-text(ax + EW - 54, 898, "paket QUIC dari klien", font(True, 12), AMBER_E, "ra")
-text(ax + EW - 54, 915, "(relay hanya meneruskan)", font(False, 12), AMBER_E, "ra")
+text(ax + EW - 54, 898, "QUIC from client", font(True, 12), AMBER_E, "ra")
+text(ax + EW - 54, 915, "(relay only forwards)", font(False, 12), AMBER_E, "ra")
 
 # 7 ringkasan jaminan
 box(MX, 1120, MW, 134, PANEL, "#2b333d")
-text(MX + 18, 1132, "Jaminan desain", font(True, 15), TXT)
+text(MX + 18, 1132, "Design guarantees", font(True, 15), TXT)
 pts = [
-    "Relay tidak bisa membaca sesi: QUIC dan kunci sesi hanya ada di klien dan agent.",
-    "Server hanya membuka port 22 (UDP untuk SSH3.5, TCP untuk SSH2); agent tidak membuka port masuk.",
-    "Penurunan ke SSH2 untuk node yang pernah SSH3.5 ditolak. Koneksi pertama ke node baru memakai trust on first use.",
-    "Token hanya menjaga pendaftaran agent; ls, klien, dan fitur lain tidak berubah.",
+    "The relay cannot read sessions: QUIC and the session keys exist only on the client and the agent.",
+    "The server opens only port 22 (UDP for SSH3.5, TCP for SSH2); the agent opens no inbound port.",
+    "A downgrade to SSH2 is refused for a node that was SSH3.5. The first connection to a new node uses trust on first use.",
+    "The token only guards agent registration; ls, clients, and other features are unchanged.",
 ]
 yy = 1158
 for p in pts:
@@ -205,18 +205,18 @@ for p in pts:
 
 # ---- kolom samping: identitas dan kebijakan ----
 box(SX, 92, SW, 1162, PANEL, PURPLE_E, r=14)
-text(SX + SW / 2, 106, "IDENTITAS & KEBIJAKAN", font(True, 17), TXT, "ma")
-text(SX + SW / 2, 132, "berlaku di semua lapisan", font(False, 13), MUTED, "ma")
+text(SX + SW / 2, 106, "IDENTITY & POLICY", font(True, 17), TXT, "ma")
+text(SX + SW / 2, 132, "applies to every layer", font(False, 13), MUTED, "ma")
 side = [
-    ("Device ID", "hash kunci publik komposit; alamat node yang tidak bisa dipalsukan"),
-    ("Pin kunci host", "pins.json: kunci dan protokol node; kunci berubah = ditolak"),
-    ("Otorisasi server", "authorized_keys, kunci komposit, atau sertifikat CA"),
-    ("SSO / OIDC", "ssh3 ca menerbitkan sertifikat pendek setelah login IdP"),
-    ("Daftar agents/clients", "relay hanya menerima Device ID yang terdaftar"),
-    ("Token relay", "rahasia bersama untuk mendaftar; dibuktikan lewat HMAC, bukan dikirim"),
-    ("Catatan sesi", "dari agent ke relay, mati secara bawaan, ada retensi"),
-    ("Pemulihan sesi", "sesi hidup saat jaringan putus, dilanjutkan otomatis"),
-    ("Hemat sumber daya", "profil dan batas memori; CPU idle hampir nol"),
+    ("Device ID", "hash of the composite public key; an address that cannot be forged"),
+    ("Host-key pin", "pins.json: node key and protocol; a changed key is rejected"),
+    ("Server authorization", "authorized_keys, composite keys, or CA certificates"),
+    ("SSO / OIDC", "ssh3 ca issues a short-lived certificate after IdP login"),
+    ("Agent / client lists", "the relay accepts only registered Device IDs"),
+    ("Relay token", "shared secret to register; proven with an HMAC, never sent as is"),
+    ("Session log", "agent to relay, off by default, with retention"),
+    ("Session resume", "sessions survive network drops and resume automatically"),
+    ("Resource saving", "profiles and memory limits; idle CPU near zero"),
 ]
 fh, fr = font(True, 13), font(False, 12)
 heights = [20 + 16 * len(wrap(b, fr, SW - 50)) + 12 for _, b in side]

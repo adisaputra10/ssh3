@@ -121,39 +121,39 @@ def poly(pts, color, width=3):
     arrow(pts[-2], pts[-1], color, width=width)
 
 
-label(W / 2, 14, "Arsitektur ssh3: satu biner, empat peran", font(True, 24), INK, "ma")
+label(W / 2, 14, "ssh3 architecture: one binary, four roles", font(True, 24), INK, "ma")
 
 # --- kotak ---
-group(40, 110, 300, None, "Komputer klien", "ssh3 USER@HOST  /  ssh3 NAMA", C_KLIEN, E_KLIEN, [
-    ("CLI klien", "ls, run, connect, login"),
-    ("negotiate", "pilih protokol: SSH3.5 atau SSH2"),
-    ("router", "jalur langsung, atau lewat relay bila gagal"),
-    ("pinstore", "pins.json: kunci host yang dipercaya"),
+group(40, 110, 300, None, "Client machine", "ssh3 USER@HOST  /  ssh3 NAME", C_KLIEN, E_KLIEN, [
+    ("Client CLI", "ls, run, connect, login"),
+    ("negotiate", "choose the protocol: SSH3.5 or SSH2"),
+    ("router", "direct path, or via relay if it fails"),
+    ("pinstore", "pins.json: trusted host keys"),
 ])
-group(540, 70, 340, None, "Server", "peran server, UDP 22 dan TCP 22", C_SERVER, E_SERVER, [
+group(540, 70, 340, None, "Server", "server role, UDP 22 and TCP 22", C_SERVER, E_SERVER, [
     ("Listener SSH3.5", "QUIC + HTTP/3, UDP 22, PQC"),
-    ("Listener SSH2", "TCP 22, klien SSH2 biasa"),
-    ("service", "exec, shell, PTY, SFTP, user OS, audit"),
-    ("session", "ring buffer replay untuk pemulihan sesi"),
+    ("Listener SSH2", "TCP 22, regular SSH2 clients"),
+    ("service", "exec, shell, PTY, SFTP, OS users, audit"),
+    ("session", "replay ring buffer for session resume"),
 ])
-group(540, 470, 340, None, "Relay publik", "peran relay, UDP 4433", C_RELAY, E_RELAY, [
-    ("control", "daftar agent, nama, ls, token, log sesi"),
-    ("data", "meneruskan paket UDP (relay buta)"),
+group(540, 470, 340, None, "Public relay", "relay role, UDP 4433", C_RELAY, E_RELAY, [
+    ("control", "agent registry, names, ls, token, session log"),
+    ("data", "forwards UDP packets (blind relay)"),
 ])
-group(1010, 470, 250, None, "Mesin di balik NAT", "peran agent, tanpa port masuk", C_AGENT, E_AGENT, [
-    ("Agent", "mendaftar ke relay (koneksi keluar)"),
-    ("Listener SSH3.5", "di atas VConn, lalu service"),
+group(1010, 470, 250, None, "Machine behind NAT", "agent role, no inbound port", C_AGENT, E_AGENT, [
+    ("Agent", "registers with the relay (outbound)"),
+    ("Listener SSH3.5", "on top of VConn, then service"),
 ])
 group(40, 540, 140, 70, "CA SSO", "ssh3 ca", C_CA, E_CA, [])
 group(200, 540, 140, 70, "IdP OIDC", "Keycloak, Google", C_CA, E_CA, [])
 
 # --- panah ---
-arrow((340, 190), (540, 190), E_SERVER, "UDP 22 · QUIC\n(langsung)")
-arrow((340, 330), (540, 330), E_SERVER, "TCP 22 · SSH2\n(cadangan)")
+arrow((340, 190), (540, 190), E_SERVER, "UDP 22 · QUIC\n(direct)")
+arrow((340, 330), (540, 330), E_SERVER, "TCP 22 · SSH2\n(fallback)")
 poly([(340, 395), (440, 395), (440, 560), (540, 560)], E_RELAY)
 label(444, 566, "CONNECT-UDP", font(False, 12), E_RELAY)
-arrow((880, 520), (1010, 520), E_AGENT, "paket QUIC utuh")
-arrow((1010, 600), (880, 600), E_RELAY, "daftar + token\n+ log sesi", tpos="below")
+arrow((880, 520), (1010, 520), E_AGENT, "whole QUIC packets")
+arrow((1010, 600), (880, 600), E_RELAY, "register + token\n+ session log", tpos="below")
 arrow((110, 410), (110, 540), E_CA, dashed=True)
 label(120, 470, "ssh3 login", font(False, 12), E_CA)
 arrow((180, 575), (200, 575), E_CA, width=2)
@@ -161,9 +161,9 @@ arrow((180, 575), (200, 575), E_CA, width=2)
 # --- banner ---
 box(40, 700, 960, 76, "#fffbea", "#d9b300", r=12)
 fb, fr = font(True, 15), font(False, 14)
-label(58, 712, "Sesi terenkripsi ujung ke ujung", fb, INK)
-for i, ln in enumerate(wrap("QUIC antara klien dan agent, bersarang di dalam CONNECT-UDP. Relay hanya meneruskan paket UDP "
-                            "terenkripsi dan tidak memegang kunci sesi. Token hanya menjaga pendaftaran agent.", fr, 920)):
+label(58, 712, "Session encrypted end to end", fb, INK)
+for i, ln in enumerate(wrap("QUIC between the client and the agent, nested inside CONNECT-UDP. The relay only forwards encrypted UDP "
+                            "packets and never holds the session keys. The token only guards agent registration.", fr, 920)):
     label(58, 736 + 18 * i, ln, fr, MUTED)
 
 img = img.resize((W * 2 // 1, H * 2 // 1)) if S == 1 else img
