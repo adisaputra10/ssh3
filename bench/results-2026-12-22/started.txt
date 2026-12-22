@@ -1,3 +1,6 @@
 mulai 2026-12-22T05:11:07Z
 lab selesai 05:53:53Z
 internet selesai 06:24:42Z
+negosiasi mulai 06:34:00Z
+negosiasi lab selesai 06:39:32Z
+negosiasi vm selesai 06:42:43Z
