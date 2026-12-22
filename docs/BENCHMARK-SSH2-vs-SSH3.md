@@ -168,5 +168,8 @@ Dari Git Bash di akar repo:
 
 ```bash
 sh bench/run.sh                                   # lab Docker
-bash bench/internet.sh 103.41.206.153 diedit 15 20   # ke VM
+bash bench/internet.sh 103.41.206.153 diedit 15 20 3   # ke VM: HOST NODE ITERASI MB ULANGAN
+python bench/stats.py berkas-mentah.txt ...          # median, rata-rata, sd, p95 per metrik
 ```
+
+Hasil terbaru dengan 100 ulangan: [BENCHMARK-100X-2026-12-22.md](BENCHMARK-100X-2026-12-22.md).
