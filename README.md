@@ -1,92 +1,93 @@
 # ssh3
 
-SSH di atas QUIC dengan pertukaran kunci post-quantum, relay, dan agent. Satu biner Go untuk klien, server,
-relay, dan agent. Tetap kompatibel dengan SSH2: kalau server tidak menjawab SSH3, koneksi otomatis jatuh ke SSH2.
+SSH over QUIC with post-quantum key exchange, a relay, and agents. One Go binary for the client, server, relay, and
+agent. Still compatible with SSH2: if a server does not answer SSH3, the connection automatically falls back to SSH2.
 
-> **Status: pra-1.0 (0.1.x).** Kriptografi komposit (ML-DSA-65 + Ed25519) belum ditinjau kriptografer.
-> Jangan dipakai sebagai satu-satunya pagar keamanan sebelum diaudit. Lihat [Batasan](#batasan).
+> **Status: pre-1.0 (0.1.x).** The composite cryptography (ML-DSA-65 + Ed25519) has not been reviewed by a cryptographer.
+> Do not rely on it as your only security boundary before it is audited. See [Limitations](#limitations).
 
-## Simulasi: SSH3 dibanding SSH2
+## Simulation: SSH3 vs SSH2
 
-[![Simulasi ssh3 vs SSH2: koneksi, PQC, relay, pemulihan sesi, benchmark](docs/media/ssh3-vs-ssh2.gif)](docs/media/ssh3-vs-ssh2.mp4)
+[![ssh3 vs SSH2 simulation: connection, PQC, relay, session resume, benchmark](docs/media/ssh3-vs-ssh2.gif)](docs/media/ssh3-vs-ssh2.mp4)
 
-Pratinjau 92 detik di atas bergerak otomatis tanpa suara. Versi HD **bersuara** (narasi bahasa Indonesia dan musik latar):
-[ssh3-vs-ssh2.mp4](docs/media/ssh3-vs-ssh2.mp4). Ini ilustrasi, bukan rekaman layar, dan menyoroti keunggulan SSH3; hasil lengkap ada di
-[benchmark](docs/BENCHMARK-ULANG-2026-12-20.md). Dibuat ulang dengan `python docs/media/make_video.py`.
+The 92-second preview above plays automatically without sound. The HD version **with sound** (Indonesian narration and
+background music): [ssh3-vs-ssh2.mp4](docs/media/ssh3-vs-ssh2.mp4). It is an illustration, not a screen recording, and it
+highlights SSH3's strengths; the full results are in the [benchmark](docs/BENCHMARK-ULANG-2026-12-20.md). Regenerate it with
+`python docs/media/make_video.py`.
 
-## Fitur
+## Features
 
 | | |
 |---|---|
-| **Interoperabilitas SSH2** | `ssh3 USER@HOST` memakai SSH3 (UDP 22) bila server menjawab, selain itu SSH2 (TCP 22). Server SSH3 juga melayani klien SSH2 biasa. Hanya port 22 yang dibuka. |
-| **Post-quantum** | TLS 1.3 dengan X25519MLKEM768; identitas komposit ML-DSA-65 + Ed25519; SSH2 menawarkan `mlkem768x25519-sha256`. `ssh3 version` membuktikannya dari operasi nyata. |
-| **Relay dan agent (akses lewat nama)** | Agent tanpa port masuk mendaftar ke relay; klien terhubung dengan `ssh3 NAMA`. Sesi terenkripsi ujung ke ujung, relay tidak bisa membacanya. Mirip Teleport. |
-| **Pemulihan sesi** | Sesi tetap hidup saat koneksi putus dan dilanjutkan otomatis. |
-| **OIDC/SSO** | `ssh3 ca` menerbitkan sertifikat pendek setelah login OIDC; `ssh3 login` memakai device flow atau PKCE. |
-| **Hemat sumber daya** | Profil sumber daya, batas memori, dan kompresi disesuaikan kondisi. |
-| **Perintah massal** | `ssh3 run web*,db1 uptime` menjalankan satu perintah ke banyak agent sekaligus, output diberi label per node. |
-| **Catatan sesi** | Relay dapat mencatat perintah dan layar shell agent, satu berkas per agent per hari, dengan retensi. Mati secara bawaan. |
-| **`user@host`** | Seperti `sshd`: server yang berjalan sebagai root berpindah ke user OS yang diminta (Linux/macOS). |
+| **SSH2 interoperability** | `ssh3 USER@HOST` uses SSH3 (UDP 22) if the server answers, otherwise SSH2 (TCP 22). An SSH3 server also serves regular SSH2 clients. Only port 22 is opened. |
+| **Post-quantum** | TLS 1.3 with X25519MLKEM768; composite ML-DSA-65 + Ed25519 identity; SSH2 offers `mlkem768x25519-sha256`. `ssh3 version` proves it with real operations. |
+| **Relay and agent (access by name)** | An agent with no inbound port registers with the relay; clients connect with `ssh3 NAME`. Sessions are end-to-end encrypted, so the relay cannot read them. Similar to Teleport. |
+| **Session resume** | Sessions stay alive when the connection drops and resume automatically. |
+| **OIDC/SSO** | `ssh3 ca` issues a short-lived certificate after an OIDC login; `ssh3 login` uses the device flow or PKCE. |
+| **Resource saving** | Resource profiles, memory limits, and compression adapt to conditions. |
+| **Bulk commands** | `ssh3 run web*,db1 uptime` runs one command on many agents at once, with output labeled per node. |
+| **Session log** | The relay can record the commands and shell screen of agents, one file per agent per day, with retention. Off by default. |
+| **`user@host`** | Like `sshd`: a server running as root switches to the requested OS user (Linux/macOS). |
 
-## Platform yang didukung
+## Supported platforms
 
-| Platform | Klien | Server, relay, agent | Cara pasang | Status |
+| Platform | Client | Server, relay, agent | Install method | Status |
 |---|---|---|---|---|
-| **Linux amd64** (Ubuntu/Debian) | ya | ya, dengan layanan systemd | PPA, `.deb`, source | diuji (Ubuntu 24.04, Alpine di Docker) |
-| **Linux arm64** | ya | ya | `.deb`, source | dibangun, belum dijalankan |
-| **Windows 10/11 amd64** | ya | ya (agent: shell tanpa PTY) | installer `.exe`, source | diuji di Windows 11 |
-| macOS (Intel/Apple Silicon) | ya | ya | source | dapat dibangun, belum diuji |
+| **Linux amd64** (Ubuntu/Debian) | yes | yes, with a systemd service | PPA, `.deb`, source | tested (Ubuntu 24.04, Alpine in Docker) |
+| **Linux arm64** | yes | yes | `.deb`, source | built, not run yet |
+| **Windows 10/11 amd64** | yes | yes (agent: shell without a PTY) | `.exe` installer, source | tested on Windows 11 |
+| macOS (Intel/Apple Silicon) | yes | yes | source | builds, not tested |
 
-`user@host` berpindah user OS hanya di Linux dan macOS. Di Windows server berjalan sebagai user yang menjalankannya.
+`user@host` switches OS user only on Linux and macOS. On Windows the server runs as the user who started it.
 
-## Pasang
+## Install
 
 ### Windows (installer)
 
-Persyaratan: Windows 10 atau 11, 64-bit. **Tidak perlu hak admin**: dipasang per pengguna di
+Requirements: Windows 10 or 11, 64-bit. **No admin rights needed**: it installs per user into
 `%LOCALAPPDATA%\Programs\ssh3`.
 
-1. Dapatkan `ssh3-setup-<versi>-windows-amd64.exe`. Belum ada rilis di GitHub, jadi bangun sendiri
-   (perlu [Go 1.27](https://go.dev/dl/)); hasilnya ada di folder `dist\`:
+1. Get `ssh3-setup-<version>-windows-amd64.exe`. There is no GitHub release yet, so build it yourself
+   (needs [Go 1.27](https://go.dev/dl/)); the result is in the `dist\` folder:
    ```powershell
    git clone https://github.com/adisaputra10/ssh3.git
    cd ssh3
    powershell -File installer\build-windows.ps1 -Version 0.1.0
    ```
-2. Jalankan installer dengan klik dua kali, atau dari PowerShell:
+2. Run the installer by double-clicking it, or from PowerShell:
    ```powershell
    .\dist\ssh3-setup-0.1.0-windows-amd64.exe
    ```
-   Installer belum ditandatangani, jadi Windows SmartScreen bisa menampilkan "Windows protected your PC".
-   Klik **More info** lalu **Run anyway**.
-3. Installer menyalin `ssh3.exe` dan `ssh3-uninstall.exe`, menambahkan folder pemasangan ke PATH pengguna,
-   dan mendaftarkan `ssh3` di **Settings > Apps**. Kalau `%APPDATA%\ssh3\daemon.yaml` sudah ada, installer bertanya
-   apakah `ssh3 daemon` dijalankan otomatis saat login (tugas terjadwal `ssh3-daemon`, tanpa jendela).
-4. **Buka terminal baru** (supaya PATH terbaca), lalu cek:
+   The installer is not signed, so Windows SmartScreen may show "Windows protected your PC".
+   Click **More info**, then **Run anyway**.
+3. The installer copies `ssh3.exe` and `ssh3-uninstall.exe`, adds the install folder to the user's PATH,
+   and registers `ssh3` under **Settings > Apps**. If `%APPDATA%\ssh3\daemon.yaml` already exists, the installer asks
+   whether to run `ssh3 daemon` automatically at login (the `ssh3-daemon` scheduled task, with no window).
+4. **Open a new terminal** (so the PATH is picked up), then check:
    ```powershell
    ssh3 version
    ssh3 keygen
    ssh3 user@host
    ```
 
-Opsi installer:
+Installer options:
 
-| Opsi | Fungsi |
+| Option | Effect |
 |---|---|
-| `--silent` (`-S`) | tanpa pertanyaan |
-| `--daemon yes\|no\|ask` | jalankan `ssh3 daemon` saat login (bawaan `ask`) |
-| `--dir D:\alat\ssh3` | folder pemasangan lain |
-| `--no-path` | jangan ubah PATH |
-| `--uninstall` | hapus ssh3 |
+| `--silent` (`-S`) | no questions |
+| `--daemon yes\|no\|ask` | run `ssh3 daemon` at login (default `ask`) |
+| `--dir D:\tools\ssh3` | install to another folder |
+| `--no-path` | do not change the PATH |
+| `--uninstall` | remove ssh3 |
 
-Contoh pemasangan senyap dengan agent otomatis:
+Example of a silent install with an automatic agent:
 
 ```powershell
 .\ssh3-setup-0.1.0-windows-amd64.exe --silent --daemon yes
 ```
 
-Pasang ulang di atas versi lama aman, walau `ssh3.exe` sedang berjalan. **Hapus**: Settings > Apps > ssh3, atau
-`ssh3-uninstall.exe --uninstall`. Config dan kunci di `%APPDATA%\ssh3` tidak ikut terhapus.
+Reinstalling over an older version is safe, even while `ssh3.exe` is running. **Uninstall**: Settings > Apps > ssh3, or
+`ssh3-uninstall.exe --uninstall`. Config and keys in `%APPDATA%\ssh3` are not removed.
 
 ### Linux
 
@@ -97,54 +98,54 @@ sudo add-apt-repository ppa:adisaputra10/ssh3
 sudo apt install ssh3
 ```
 
-**Paket .deb** (amd64, arm64):
+**.deb package** (amd64, arm64):
 
 ```bash
 sudo apt install ./ssh3_0.1.0_amd64.deb
 ```
 
-Paket memasang `/usr/bin/ssh3` dan layanan `ssh3.service`. Layanan **tidak aktif otomatis** dan hanya jalan bila
-`/etc/ssh3/config.yaml` ada (lihat [Server](#server)). `apt remove` tidak menghapus `/etc/ssh3`.
+The package installs `/usr/bin/ssh3` and the `ssh3.service` unit. The service is **not enabled automatically** and only
+runs if `/etc/ssh3/config.yaml` exists (see [Server](#server)). `apt remove` does not delete `/etc/ssh3`.
 
-### Dari source (semua platform)
+### From source (all platforms)
 
-Perlu Go 1.27, karena memakai `crypto/mldsa`:
+Needs Go 1.27, because it uses `crypto/mldsa`:
 
 ```bash
 go install github.com/adisaputra10/ssh3/cmd/ssh3@latest
-# atau dari hasil clone:
+# or from a clone:
 go build -trimpath -o ssh3 ./cmd/ssh3                  # Windows: -o ssh3.exe
-GOOS=linux GOARCH=arm64 go build -trimpath -o ssh3 ./cmd/ssh3   # lintas platform
+GOOS=linux GOARCH=arm64 go build -trimpath -o ssh3 ./cmd/ssh3   # cross-compile
 ```
 
-Detail pembuatan installer dan PPA: [installer/README.md](installer/README.md), [installer/ppa/README.md](installer/ppa/README.md).
+Details on building the installer and the PPA: [installer/README.md](installer/README.md), [installer/ppa/README.md](installer/ppa/README.md).
 
-## Pemakaian
+## Usage
 
 ```bash
-ssh3 keygen                      # sekali per komputer: identitas klien di folder config
-ssh3 user@host                   # SSH3 bila ada, otomatis SSH2 bila tidak
-ssh3 user@host uptime            # satu perintah
-ssh3 version                     # bukti PQC secara lokal
-ssh3 version host                # bukti PQC terhadap server
+ssh3 keygen                      # once per computer: client identity in the config folder
+ssh3 user@host                   # SSH3 if available, automatically SSH2 otherwise
+ssh3 user@host uptime            # a single command
+ssh3 version                     # PQC proof, locally
+ssh3 version host                # PQC proof against a server
 ```
 
-Host SSH3 baru ditanyakan sekali (Device ID dipin, mirip `known_hosts`). Sebagian `~/.ssh/config`
-dibaca: `HostName`, `User`, `Port`, `IdentityFile`. Kunci OpenSSH dan password tetap bisa untuk SSH2.
+A new SSH3 host is confirmed once (its Device ID is pinned, similar to `known_hosts`). Part of `~/.ssh/config`
+is read: `HostName`, `User`, `Port`, `IdentityFile`. OpenSSH keys and passwords still work for SSH2.
 
 ### Server
 
-Salin [docs/examples/daemon.yaml](docs/examples/daemon.yaml) ke `/etc/ssh3/config.yaml`, sesuaikan, lalu:
+Copy [docs/examples/daemon.yaml](docs/examples/daemon.yaml) to `/etc/ssh3/config.yaml`, adjust it, then:
 
 ```bash
 sudo ssh3 keygen -f /etc/ssh3/host
-sudo systemctl enable --now ssh3        # atau: ssh3 daemon --config /etc/ssh3/config.yaml
+sudo systemctl enable --now ssh3        # or: ssh3 daemon --config /etc/ssh3/config.yaml
 ```
 
-Satu berkas YAML menentukan peran: `server`, `relay`, `agent` (kunci = nama flag, `enabled: false` untuk mematikan).
-`authorized_keys` boleh berisi kunci SSH3 dan kunci OpenSSH.
+One YAML file selects the roles: `server`, `relay`, `agent` (keys are flag names, `enabled: false` turns a role off).
+`authorized_keys` may contain both SSH3 keys and OpenSSH keys.
 
-### Relay dan agent
+### Relay and agent
 
 ```yaml
 # relay.example.com
@@ -152,10 +153,10 @@ relay:
   listen: 0.0.0.0:4433
   authority: relay.example.com:4433
   cert-out: relay.pem
-  agents: agents        # baris: "d35-... nama"
-  clients: clients      # Device ID yang boleh `ssh3 ls`
+  agents: agents        # lines: "d35-... name"
+  clients: clients      # Device IDs allowed to run `ssh3 ls`
 
-# mesin di balik NAT
+# machine behind NAT
 agent:
   relay: relay.example.com:4433
   relay-ca: relay.pem
@@ -165,76 +166,78 @@ agent:
 ```
 
 ```bash
-ssh3 ls                  # daftar node, hostname, dan uptime
-ssh3 user@web1           # lewat nama node atau hostname agent
+ssh3 ls                  # list nodes, hostnames, and uptime
+ssh3 user@web1           # by node name or agent hostname
 ```
 
-#### Token pendaftaran agent
+#### Agent registration token
 
-Secara bawaan relay hanya menerima agent yang Device ID-nya ada di `agents`. Tambahkan token supaya agent juga harus
-membuktikan rahasia bersama saat mendaftar:
+By default the relay only accepts agents whose Device ID is listed in `agents`. Add a token so an agent must also prove a
+shared secret when it registers:
 
 ```bash
-ssh3 token > relay.token     # token acak 256 bit; di relay: chmod 600 relay.token
+ssh3 token > relay.token     # random 256-bit token; on the relay: chmod 600 relay.token
 ```
 
 ```yaml
 relay:
-  token-file: relay.token     # satu token per baris; beberapa token = rotasi tanpa putus
+  token-file: relay.token     # one token per line; several tokens = rotation without downtime
 agent:
-  relay-token-file: relay.token   # salin berkas yang sama ke mesin agent
+  relay-token-file: relay.token   # copy the same file to the agent machine
 ```
 
-(atau `token: ...` di relay dan `relay-token: ...` di agent; token minimal 16 karakter.)
+(or `token: ...` on the relay and `relay-token: ...` on the agent; a token must be at least 16 characters.)
 
-- Token **hanya** diperiksa saat agent mendaftar. `ssh3 ls`, `ssh3 NAMA`, `ssh3 run`, dan catatan sesi tidak berubah dan
-  tidak butuh token. Relay tanpa token berperilaku seperti sebelumnya.
-- Token tidak dikirim apa adanya: agent mengirim HMAC atas rahasia koneksi TLS, jadi relay palsu tidak mendapat token dan
-  bukti tidak bisa dipakai ulang di koneksi lain. Token tetap perlu dijaga seperti kata sandi; `agents` tetap berlaku.
-- Agent tanpa token atau dengan token salah mencatat `relay menolak: token salah atau belum diisi` dan mencoba lagi.
-- Rotasi: tambahkan token baru di `token-file` relay (dua baris), ganti di semua agent, lalu hapus token lama.
-  Relay membaca berkas saat start, jadi restart relay setelah mengubahnya.
+- The token is checked **only** when an agent registers. `ssh3 ls`, `ssh3 NAME`, `ssh3 run`, and the session log are
+  unchanged and need no token. A relay without a token behaves as before.
+- The token is not sent as is: the agent sends an HMAC over the TLS connection secret, so a fake relay never learns the
+  token and the proof cannot be replayed on another connection. Still protect the token like a password; `agents` still applies.
+- An agent with no token or a wrong token logs `relay menolak: token salah atau belum diisi` ("relay refused: wrong or
+  missing token") and retries.
+- Rotation: add the new token to the relay's `token-file` (two lines), change it on every agent, then remove the old token.
+  The relay reads the file at start, so restart the relay after changing it.
 
-Agent menyambung ulang sendiri bila internet atau relay terputus (jeda 0,5 sampai 5 detik antar percobaan); tidak perlu
-restart. Putus yang lama terdeteksi dalam sekitar 15 detik.
+The agent reconnects by itself if the internet or the relay drops (0.5 to 5 seconds between attempts); no restart is
+needed. A long outage is detected within about 15 seconds.
 
-Isi `relay` dan `relay-ca` sekali di `client.yaml` ([contoh](docs/examples/client.yaml)).
+Set `relay` and `relay-ca` once in `client.yaml` ([example](docs/examples/client.yaml)).
 
-### Satu perintah ke banyak node
+### One command on many nodes
 
 ```bash
-ssh3 run web1,db1 uptime                  # daftar node
-ssh3 run all hostname                     # semua node di relay
-ssh3 run -l root 'web*' systemctl is-active nginx     # pola nama, satu user
-ssh3 run root@web1,deploy@db1 "df -h /"   # user per node
+ssh3 run web1,db1 uptime                  # list of nodes
+ssh3 run all hostname                     # every node on the relay
+ssh3 run -l root 'web*' systemctl is-active nginx     # name pattern, one user
+ssh3 run root@web1,deploy@db1 "df -h /"   # per-node user
 ```
 
-Bentuk: `ssh3 run [opsi] TARGET PERINTAH...`. Perintah dijalankan di tiap node lewat jalur yang sama dengan `ssh3 NODE`
-(pin kunci host, relay, lalu SSH2 bila perlu), jadi tetap terenkripsi ujung ke ujung.
+Form: `ssh3 run [options] TARGET COMMAND...`. The command runs on each node over the same path as `ssh3 NODE`
+(host-key pin, relay, then SSH2 if needed), so it stays end-to-end encrypted.
 
-**Target** (dipisah koma, boleh dicampur):
+**Target** (comma-separated, can be mixed):
 
-| Penulisan | Arti |
+| Syntax | Meaning |
 |---|---|
-| `web1,db1` | daftar nama node |
-| `all` | semua node yang terdaftar di relay |
-| `web*`, `db-?`, `app[12]` | pola nama (glob) terhadap node di relay |
-| `root@web1` | user khusus untuk satu node |
+| `web1,db1` | list of node names |
+| `all` | every node registered on the relay |
+| `web*`, `db-?`, `app[12]` | name pattern (glob) matched against the nodes on the relay |
+| `root@web1` | a specific user for one node |
 
-`all` dan pola butuh `relay` di `client.yaml` (atau `--relay`) serta kunci dari `ssh3 keygen`. Pola yang tidak cocok dengan
-node mana pun dianggap salah ketik dan perintah tidak dijalankan.
+`all` and patterns need `relay` in `client.yaml` (or `--relay`) and a key from `ssh3 keygen`. A pattern that matches no
+node is treated as a typo and the command is not run.
 
-**Opsi:**
+**Options:**
 
-| Opsi | Bawaan | Arti |
+| Option | Default | Meaning |
 |---|---|---|
-| `-l USER` | user sekarang | user untuk node yang ditulis tanpa `user@` |
-| `-j N` | 10 | jumlah node yang dikerjakan bersamaan |
-| `-t DURASI` | 60s | batas waktu per node, mis. `30s`, `5m`; `0` = tanpa batas |
-| `--accept-new` | mati | percayai node yang belum dikenal dan simpan pin-nya |
-| `-i`, `--relay`, `--relay-ca`, `--pins` | dari config | sama seperti `ssh3 NODE` |
+| `-l USER` | current user | user for nodes written without `user@` |
+| `-j N` | 10 | number of nodes handled at the same time |
+| `-t DURATION` | 60s | per-node timeout, e.g. `30s`, `5m`; `0` = no limit |
+| `--accept-new` | off | trust an unknown node and store its pin |
+| `-i`, `--relay`, `--relay-ca`, `--pins` | from config | same as `ssh3 NODE` |
 
-**Contoh output:**
+**Example output** (the program's messages are currently in Indonesian: `GAGAL` = failed, `berhasil` = succeeded,
+`gagal` = failed):
 
 ```
 $ ssh3 run -l root 'web*' systemctl is-active nginx
@@ -245,114 +248,114 @@ web3 | GAGAL: exit 3
 ssh3: 3 node, 2 berhasil, 1 gagal (web3)
 ```
 
-- Tiap baris diberi label node, dan blok output satu node tidak bercampur dengan node lain (urutan antar node mengikuti
-  siapa yang selesai lebih dulu).
-- Node yang gagal, kehabisan waktu, atau tidak terjangkau tidak menghentikan node lain; semuanya tercantum di ringkasan.
-- Exit code `0` bila semua berhasil, `1` bila ada yang gagal, jadi aman dipakai di skrip dan CI.
-- Tidak ada prompt dan stdin tidak dibaca: node yang belum dikenal ditolak (sambungkan sekali dengan `ssh3 NODE`, atau
-  pakai `--accept-new` bila Anda percaya). Karena itu perintah yang menunggu input tidak cocok; berikan sebagai argumen.
-- Perintah dengan tanda kutip, pipa, atau `$` harus dikutip agar shell lokal tidak memprosesnya lebih dulu, mis.
+- Every line is labeled with its node, and one node's output block is never mixed with another's (the order between nodes
+  follows whichever finishes first).
+- A node that fails, times out, or is unreachable does not stop the others; all of them are listed in the summary.
+- The exit code is `0` if everything succeeded and `1` if any node failed, so it is safe in scripts and CI.
+- There are no prompts and stdin is not read: an unknown node is refused (connect once with `ssh3 NODE`, or use
+  `--accept-new` if you trust it). For that reason commands that wait for input do not fit; pass them as arguments.
+- Commands with quotes, pipes, or `$` must be quoted so the local shell does not process them first, e.g.
   `ssh3 run all "df -h / | tail -1"`.
 
-### Catatan sesi di relay
+### Session log on the relay
 
-Mati secara bawaan. Aktifkan di relay saja (agent mengikuti; agent bisa menolak dengan `log-to-relay: false`):
+Off by default. Enable it on the relay only (agents follow; an agent can refuse with `log-to-relay: false`):
 
 ```yaml
 relay:
-  log-dir: /var/log/ssh3/sessions   # <log-dir>/<node>/sessions-TANGGAL.log
+  log-dir: /var/log/ssh3/sessions   # <log-dir>/<node>/sessions-DATE.log
   log-days: 30
-  log: true                         # false = matikan tanpa menghapus log-dir
+  log: true                         # false = turn off without deleting log-dir
 ```
 
 ### SSO / OIDC
 
-`ssh3 ca --config ca.yaml` (penerbit sertifikat) dan `ssh3 login --config login.yaml` (klien). Contoh:
+`ssh3 ca --config ca.yaml` (certificate issuer) and `ssh3 login --config login.yaml` (client). Examples:
 [ca.yaml](docs/examples/ca.yaml), [login.yaml](docs/examples/login.yaml).
 
-## Lokasi berkas
+## File locations
 
 | | Windows | Linux/macOS |
 |---|---|---|
-| Config klien, identitas, pin | `%APPDATA%\ssh3` | `~/.config/ssh3` |
-| Config daemon | `%APPDATA%\ssh3\daemon.yaml` | `/etc/ssh3/config.yaml` bila ada |
+| Client config, identity, pins | `%APPDATA%\ssh3` | `~/.config/ssh3` |
+| Daemon config | `%APPDATA%\ssh3\daemon.yaml` | `/etc/ssh3/config.yaml` if present |
 
-Folder `ssh35` dari versi lama dipindahkan otomatis ke `ssh3` saat pertama kali dijalankan.
+An `ssh35` folder from an older version is moved to `ssh3` automatically the first time it runs.
 
-## Arsitektur
+## Architecture
 
-Arsitektur berlapis: protokol (SSH2 atau SSH3.5), jalur (langsung atau relay), dan lapisan identitas dan kebijakan
-dipisahkan.
+A layered architecture: the protocol (SSH2 or SSH3.5), the path (direct or relay), and the identity and policy layer are
+kept separate.
 
-![Arsitektur berlapis ssh3 dengan PQC](docs/arsitektur-pqc.png)
+![ssh3 layered architecture with PQC](docs/arsitektur-pqc.png)
 
-Satu biner menjalankan semua peran: klien, server, relay, dan agent. Komponen dan hubungannya:
+One binary runs every role: client, server, relay, and agent. The components and how they connect:
 
-![Arsitektur ssh3: klien, server, relay, dan agent](docs/arsitektur.png)
+![ssh3 architecture: client, server, relay, and agent](docs/arsitektur.png)
 
-Relay dan agent: agent hanya membuat koneksi keluar, relay hanya meneruskan paket, dan sesi tetap terenkripsi dari
-klien sampai agent.
+Relay and agent: the agent only makes an outbound connection, the relay only forwards packets, and the session stays
+encrypted from the client all the way to the agent.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant A as Agent (di balik NAT)
+    participant A as Agent (behind NAT)
     participant R as Relay
-    participant K as Klien
+    participant K as Client
 
-    Note over A,R: 1. Pendaftaran (berulang dengan backoff bila putus)
-    A->>R: QUIC ke relay, CONNECT :protocol=ssh35-agent<br/>Ssh35-Id + Pop, nama node, hostname, uptime,<br/>bukti token (bila relay mewajibkan)
-    R->>R: cek bukti token (hanya pendaftaran agent),<br/>Device ID ada di daftar agents,<br/>nama belum dipakai ID lain
-    R-->>A: 200 (+ Ssh35-Log: 1 bila relay mencatat sesi)
-    Note over A,R: stream pendaftaran tetap terbuka:<br/>membawa paket data dan catatan sesi
+    Note over A,R: 1. Registration (repeats with backoff if the connection drops)
+    A->>R: QUIC to the relay, CONNECT :protocol=ssh35-agent<br/>Ssh35-Id + Pop, node name, hostname, uptime,<br/>token proof (if the relay requires it)
+    R->>R: check the token proof (agent registration only),<br/>Device ID is in the agents list,<br/>name is not taken by another ID
+    R-->>A: 200 (+ Ssh35-Log: 1 if the relay logs sessions)
+    Note over A,R: the registration stream stays open:<br/>it carries data packets and the session log
 
-    Note over K,R: 2. Daftar node
-    K->>R: CONNECT :protocol=ssh35-ls (Pop, harus ada di clients)
-    R-->>K: JSON: nama, hostname, uptime, Device ID
+    Note over K,R: 2. Node list
+    K->>R: CONNECT :protocol=ssh35-ls (Pop, must be in clients)
+    R-->>K: JSON: name, hostname, uptime, Device ID
 
-    Note over K,A: 3. Sambungan
-    K->>R: CONNECT-UDP ke nama atau Device ID agent
-    R->>A: datagram diteruskan lewat stream pendaftaran
-    K->>A: QUIC + TLS + handshake SSH3.5 (bagian 4),<br/>bersarang di dalam datagram, ujung ke ujung
-    Note over R: relay hanya melihat paket UDP terenkripsi
+    Note over K,A: 3. Connection
+    K->>R: CONNECT-UDP to the agent's name or Device ID
+    R->>A: datagrams forwarded over the registration stream
+    K->>A: QUIC + TLS + SSH3.5 handshake (section 4),<br/>nested inside the datagrams, end to end
+    Note over R: the relay only sees encrypted UDP packets
 ```
 
-Komponen, alur handshake, pemulihan sesi, SSO, dan catatan sesi digambarkan lengkap di
+The components, handshake flow, session resume, SSO, and session log are covered in full in
 [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md).
 
-## Pengujian dan benchmark
+## Testing and benchmarks
 
 ```bash
-go test ./...                        # unit, e2e (proses nyata), interop (OpenSSH asli di Docker), Teleport
+go test ./...                        # unit, e2e (real processes), interop (real OpenSSH in Docker), Teleport
 ```
 
-Hasil benchmark SSH2 vs SSH3 (internet dan lab dengan latensi/loss): [docs/BENCHMARK-ULANG-2026-12-20.md](docs/BENCHMARK-ULANG-2026-12-20.md)
-dan [docs/BENCHMARK-SSH2-vs-SSH3.md](docs/BENCHMARK-SSH2-vs-SSH3.md). Ringkasnya: SSH3 lebih cepat lewat internet dan jaringan
-berlatensi tinggi, SSH2 lebih cepat di LAN, dan shell dengan output sangat besar lebih lambat saat dicatat.
-Peta kebutuhan ke pengujian: [docs/COVERAGE.md](docs/COVERAGE.md).
+SSH2 vs SSH3 benchmark results (internet and a lab with latency/loss): [docs/BENCHMARK-ULANG-2026-12-20.md](docs/BENCHMARK-ULANG-2026-12-20.md)
+and [docs/BENCHMARK-SSH2-vs-SSH3.md](docs/BENCHMARK-SSH2-vs-SSH3.md). In short: SSH3 is faster over the internet and on
+high-latency networks, SSH2 is faster on a LAN, and a shell with very large output is slower while it is being logged.
+Requirements-to-tests map: [docs/COVERAGE.md](docs/COVERAGE.md).
 
-## Batasan
+## Limitations
 
-- Relay belum membatasi laju dan tidak mengautentikasi klien terowongan (hanya `ls` yang dibatasi).
-- Kriptografi komposit belum diaudit. Kunci identitas disimpan tanpa enkripsi di disk.
-- Agent Windows menjalankan shell tanpa PTY. Koneksi langsung (bukan lewat agent) tidak masuk catatan relay.
-- SFTP/scp terbatas. Belum ada ssh-agent forwarding dan `ProxyJump`.
-- `~/.ssh/config` hanya sebagian yang dibaca.
+- The relay does not rate-limit and does not authenticate tunnel clients (only `ls` is restricted).
+- The composite cryptography has not been audited. Identity keys are stored unencrypted on disk.
+- The Windows agent runs its shell without a PTY. Direct connections (not through an agent) are not in the relay log.
+- SFTP/scp is limited. There is no ssh-agent forwarding or `ProxyJump` yet.
+- Only part of `~/.ssh/config` is read.
 
-## Struktur
+## Layout
 
 ```
-cmd/ssh3          biner tunggal (klien, server, relay, agent, ca)
-cmd/ssh3-setup    installer Windows
-internal/         protokol, relay, sesi, kriptografi, CLI
-debian/           source package untuk Launchpad PPA
-installer/        pembuat .deb, installer Windows, skrip PPA
-docs/             contoh config, cakupan uji, benchmark
+cmd/ssh3          single binary (client, server, relay, agent, ca)
+cmd/ssh3-setup    Windows installer
+internal/         protocol, relay, sessions, cryptography, CLI
+debian/           source package for the Launchpad PPA
+installer/        .deb builder, Windows installer, PPA scripts
+docs/             example configs, test coverage, benchmarks
 test/             e2e, interop (OpenSSH), Teleport
 ```
 
-Nama internal protokol adalah "SSH3.5" (`ssh35` pada berkas kunci, pin, dan jaringan); nama perintah dan folder config adalah `ssh3`.
+The protocol's internal name is "SSH3.5" (`ssh35` in key files, pins, and on the wire); the command and the config folder are named `ssh3`.
 
-## Lisensi
+## License
 
-Apache-2.0, lihat [LICENSE](LICENSE).
+Apache-2.0, see [LICENSE](LICENSE).
