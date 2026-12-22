@@ -281,7 +281,81 @@ Folder `ssh35` dari versi lama dipindahkan otomatis ke `ssh3` saat pertama kali 
 
 ## Arsitektur
 
-Komponen, alur handshake, relay dan agent, pemulihan sesi, SSO, dan catatan sesi digambarkan di
+Satu biner menjalankan semua peran: klien, server, relay, dan agent.
+
+```mermaid
+flowchart LR
+    subgraph Klien["Komputer klien: ssh3 USER@HOST / ssh3 NAMA"]
+        C[CLI klien]
+        NEG[negotiate<br/>pilih protokol]
+        RT[router<br/>langsung atau relay]
+        PIN[(pinstore<br/>pins.json)]
+        C --> NEG --> RT
+        NEG -.-> PIN
+    end
+
+    subgraph Server["Server: ssh3 daemon, peran server"]
+        L35[Listener SSH3.5<br/>QUIC + HTTP/3, UDP 22]
+        L2[Listener SSH2<br/>x/crypto/ssh]
+        SVC[service<br/>exec, shell, PTY, SFTP<br/>user OS, audit]
+        SES[session<br/>ring buffer replay]
+        L35 --> SVC
+        L2 --> SVC
+        L35 --- SES
+    end
+
+    subgraph Relay["Relay publik: peran relay"]
+        CTL[control<br/>daftar agent, nama, ls, log]
+        DAT[data<br/>teruskan paket UDP]
+        CTL --- DAT
+    end
+
+    subgraph Agent["Mesin di balik NAT: peran agent"]
+        AG[Agent<br/>mendaftar ke relay]
+        L35A[Listener SSH3.5<br/>di atas VConn]
+        AG --> L35A --> SVCA[service]
+    end
+
+    CA[CA SSO<br/>ssh3 ca]
+    IDP[(IdP OIDC)]
+
+    RT -- "UDP 22, QUIC (langsung)" --> L35
+    NEG -- "TCP 22, SSH2 (fallback)" --> L2
+    RT -- "CONNECT-UDP" --> DAT
+    DAT -- "paket QUIC utuh" --> AG
+    AG -- "daftar + log sesi" --> CTL
+    C -. "ssh3 login" .-> CA
+    CA -.- IDP
+```
+
+Relay dan agent: agent hanya membuat koneksi keluar, relay hanya meneruskan paket, dan sesi tetap terenkripsi dari
+klien sampai agent.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Agent (di balik NAT)
+    participant R as Relay
+    participant K as Klien
+
+    Note over A,R: 1. Pendaftaran (berulang dengan backoff bila putus)
+    A->>R: QUIC ke relay, CONNECT :protocol=ssh35-agent<br/>Ssh35-Id + Pop, nama node, hostname, uptime,<br/>bukti token (bila relay mewajibkan)
+    R->>R: cek bukti token (hanya pendaftaran agent),<br/>Device ID ada di daftar agents,<br/>nama belum dipakai ID lain
+    R-->>A: 200 (+ Ssh35-Log: 1 bila relay mencatat sesi)
+    Note over A,R: stream pendaftaran tetap terbuka:<br/>membawa paket data dan catatan sesi
+
+    Note over K,R: 2. Daftar node
+    K->>R: CONNECT :protocol=ssh35-ls (Pop, harus ada di clients)
+    R-->>K: JSON: nama, hostname, uptime, Device ID
+
+    Note over K,A: 3. Sambungan
+    K->>R: CONNECT-UDP ke nama atau Device ID agent
+    R->>A: datagram diteruskan lewat stream pendaftaran
+    K->>A: QUIC + TLS + handshake SSH3.5 (bagian 4),<br/>bersarang di dalam datagram, ujung ke ujung
+    Note over R: relay hanya melihat paket UDP terenkripsi
+```
+
+Komponen, alur handshake, pemulihan sesi, SSO, dan catatan sesi digambarkan lengkap di
 [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md).
 
 ## Pengujian dan benchmark

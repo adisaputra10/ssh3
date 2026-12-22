@@ -156,8 +156,8 @@ sequenceDiagram
     participant K as Klien
 
     Note over A,R: 1. Pendaftaran (berulang dengan backoff bila putus)
-    A->>R: QUIC ke relay, CONNECT :protocol=ssh35-agent<br/>Ssh35-Id + Pop, nama node, hostname, uptime
-    R->>R: cek Device ID ada di daftar agents,<br/>nama belum dipakai ID lain
+    A->>R: QUIC ke relay, CONNECT :protocol=ssh35-agent<br/>Ssh35-Id + Pop, nama node, hostname, uptime,<br/>bukti token (bila relay mewajibkan)
+    R->>R: cek bukti token (hanya pendaftaran agent),<br/>Device ID ada di daftar agents,<br/>nama belum dipakai ID lain
     R-->>A: 200 (+ Ssh35-Log: 1 bila relay mencatat sesi)
     Note over A,R: stream pendaftaran tetap terbuka:<br/>membawa paket data dan catatan sesi
 
