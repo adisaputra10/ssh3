@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -56,10 +57,6 @@ func runMulti(ctx context.Context, args []string, stdout, stderr io.Writer) (int
 	}
 
 	// Perintah massal tidak punya stdin dan tidak boleh bertanya apa pun.
-	saved := Stdin
-	Stdin = nil
-	defer func() { Stdin = saved }()
-
 	width := 0
 	for _, t := range targets {
 		width = max(width, len(t))
@@ -81,7 +78,7 @@ func runMulti(ctx context.Context, args []string, stdout, stderr io.Writer) (int
 			}
 			defer cancel()
 			var out, errb bytes.Buffer
-			exit, err := runConnect(cx, append(slices.Clone(base), target, command), &out, &errb)
+			exit, err := runConnectWithStdin(cx, append(slices.Clone(base), target, command), nil, &out, &errb)
 
 			mu.Lock()
 			defer mu.Unlock()
@@ -194,7 +191,7 @@ func relayNodeNames(ctx context.Context, key, relay, ca, pins string) ([]string,
 	keys := []string{key}
 	if key == "" {
 		keys = nil
-		for _, k := range []string{strings.TrimSuffix(pins, "pins.json") + "id", ag.HostKey} {
+		for _, k := range []string{filepath.Join(filepath.Dir(pins), "id"), ag.HostKey} {
 			if k != "" && fileExists(k) {
 				keys = append(keys, k)
 			}

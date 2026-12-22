@@ -12,7 +12,6 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"syscall"
 )
@@ -45,7 +44,11 @@ func Resolve(argv []string) (role Role, util string, rest []string) {
 	if len(argv) == 0 {
 		return RoleClient, "", nil
 	}
-	base := strings.TrimSuffix(strings.ToLower(filepath.Base(argv[0])), ".exe")
+	base := argv[0]
+	if i := strings.LastIndexAny(base, `/\`); i >= 0 {
+		base = base[i+1:]
+	}
+	base = strings.TrimSuffix(strings.ToLower(base), ".exe")
 	if r, ok := aliases[base]; ok {
 		return r, "", argv[1:]
 	}

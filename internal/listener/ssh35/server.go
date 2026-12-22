@@ -205,9 +205,14 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, 400, core.CodeAuthFailed, "id", "auth")
 		return
 	}
-	kex := []string{agility.KEXX25519TLS}
-	if st.CurveID == tls.X25519MLKEM768 {
+	var kex []string
+	switch st.CurveID {
+	case tls.X25519MLKEM768:
 		kex = []string{agility.KEXMLKEMTLS}
+	case tls.X25519:
+		kex = []string{agility.KEXX25519TLS}
+	default:
+		kex = []string{st.CurveID.String()}
 	}
 	caps := agility.PeerCaps{Protocol: agility.SSH35, KEX: kex, Identity: []agility.IdentityAlg{pub.Alg()}, RSABits: pub.RSABits()}
 	if _, err := (agility.Registry{}).Resolve(s.cfg.Profile, caps); err != nil {
@@ -314,6 +319,9 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	// Balasan: bukti identitas server terikat exporter + identitas klien + id sesi.
 	hostSig, err := s.cfg.HostKey.Sign(identity.RoleServer, exp, hostExtra(idRaw, x.id))
 	if err != nil {
+		if !resumed {
+			x.destroy()
+		}
 		s.fail(w, 500, core.CodeAuthFailed, "sign", "auth")
 		return
 	}
@@ -538,6 +546,9 @@ func (s *Server) handleChannel(w http.ResponseWriter, r *http.Request) {
 
 // ---------------------------------------------------------------------------------------
 
+// maxInBuf caps unread stdin buffered per channel to prevent unbounded memory growth.
+const maxInBuf = 4 << 20
+
 type channel struct {
 	x    *sess
 	id   uint64
@@ -602,16 +613,14 @@ func (c *channel) shutdown() {
 // run melekatkan stream ke channel: kirim ulang output dari offset recv, lalu pompa dua arah.
 func (c *channel) run(st *http3.Stream, recv uint64) {
 	c.mu.Lock()
-	if c.attached != nil { // lampiran lama dianggap mati
-		old := c.attached
-		c.mu.Unlock()
-		old.CancelRead(0)
-		old.CancelWrite(0)
-		c.mu.Lock()
-	}
+	old := c.attached
 	c.attached = st
 	c.sent = recv
 	c.mu.Unlock()
+	if old != nil { // lampiran lama dianggap mati
+		old.CancelRead(0)
+		old.CancelWrite(0)
+	}
 
 	frames, start, gap := c.out.From(recv)
 	if gap > 0 {
@@ -713,6 +722,13 @@ func (c *channel) onFrame(ft wire.FrameType, p []byte) bool {
 	c.inOff += uint64(wire.HeaderLen + len(p))
 	switch ft {
 	case wire.Data:
+		for len(c.inBuf) >= maxInBuf && !c.dead && !c.inClosed {
+			c.cond.Wait()
+		}
+		if c.dead {
+			c.mu.Unlock()
+			return false
+		}
 		c.inBuf = append(c.inBuf, p...)
 		c.cond.Broadcast()
 		c.mu.Unlock()
@@ -775,6 +791,10 @@ func (s *svcStream) Read(p []byte) (int, error) {
 	}
 	n := copy(p, c.inBuf)
 	c.inBuf = c.inBuf[n:]
+	if len(c.inBuf) == 0 {
+		c.inBuf = nil
+	}
+	c.cond.Broadcast()
 	return n, nil
 }
 

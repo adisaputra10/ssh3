@@ -17,20 +17,45 @@ import (
 	"time"
 )
 
+var (
+	builtBinOnce sync.Once
+	builtBinPath string
+	builtBinErr  error
+)
+
 func buildBinary(t *testing.T) string {
 	t.Helper()
 	if bin := os.Getenv("SSH35_BIN"); bin != "" { // uji biner jadi di host tanpa toolchain Go
 		return bin
 	}
-	bin := filepath.Join(t.TempDir(), "ssh35")
-	if runtime.GOOS == "windows" {
-		bin += ".exe"
+	builtBinOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "ssh3-e2e-bin-*")
+		if err != nil {
+			builtBinErr = err
+			return
+		}
+		bin := filepath.Join(dir, "ssh35")
+		if runtime.GOOS == "windows" {
+			bin += ".exe"
+		}
+		if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/ssh3").CombinedOutput(); err != nil {
+			builtBinErr = &buildError{err: err, out: string(out)}
+			return
+		}
+		builtBinPath = bin
+	})
+	if builtBinErr != nil {
+		t.Fatalf("build: %v", builtBinErr)
 	}
-	if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/ssh3").CombinedOutput(); err != nil {
-		t.Fatalf("build: %v\n%s", err, out)
-	}
-	return bin
+	return builtBinPath
 }
+
+type buildError struct {
+	err error
+	out string
+}
+
+func (e *buildError) Error() string { return e.err.Error() + "\n" + e.out }
 
 type syncBuf struct {
 	mu sync.Mutex

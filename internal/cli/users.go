@@ -90,9 +90,15 @@ func userHasSSHKey(name string, key ssh.PublicKey) bool {
 	}
 	for _, line := range lines {
 		k, _, opts, _, err := ssh.ParseAuthorizedKey([]byte(line))
-		if err == nil && len(opts) == 0 && string(k.Marshal()) == string(key.Marshal()) {
-			return true
+		if err != nil || len(opts) != 0 || string(k.Marshal()) != string(key.Marshal()) {
+			continue
 		}
+		if rk, ok := k.(ssh.CryptoPublicKey); ok {
+			if checkSSHKey(rk, k.Type()) != nil {
+				continue
+			}
+		}
+		return true
 	}
 	return false
 }

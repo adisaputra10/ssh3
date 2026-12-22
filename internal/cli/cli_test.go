@@ -2,6 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -41,5 +44,38 @@ func TestFR101_ServerRoleInactiveWithoutConfig(t *testing.T) {
 	}
 	if !bytes.Contains(errb.Bytes(), []byte("explicit configuration")) {
 		t.Fatalf("pesan: %s", errb.String())
+	}
+}
+
+func TestConfigDirDarwinXDG(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("khusus darwin")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+
+	// Migrasi otomatis dari ~/Library/Application Support/ssh3 ke ~/.config/ssh3.
+	legacy := filepath.Join(home, "Library", "Application Support", "ssh3")
+	if err := os.MkdirAll(legacy, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacy, "id.pub"), []byte("test-key\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	want := filepath.Join(home, ".config", "ssh3", "pins.json")
+	if got := defaultPins(); got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".config", "ssh3", "id.pub")); err != nil {
+		t.Fatalf("migrasi tidak memindahkan id.pub: %v", err)
+	}
+
+	// XDG_CONFIG_HOME dihormati bila diset absolut.
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	if got, want := defaultPins(), filepath.Join(xdg, "ssh3", "pins.json"); got != want {
+		t.Fatalf("xdg: got %q want %q", got, want)
 	}
 }

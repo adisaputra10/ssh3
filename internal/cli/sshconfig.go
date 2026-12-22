@@ -57,7 +57,9 @@ func lookupSSHConfig(alias string) (h sshHost) {
 		case "proxyjump", "proxycommand":
 			set(&h.proxy)
 		case "identityfile":
-			if rest, ok := strings.CutPrefix(val, "~"); ok {
+			if val == "~" {
+				val = home
+			} else if rest, ok := strings.CutPrefix(val, "~/"); ok {
 				val = filepath.Join(home, rest)
 			}
 			set(&h.identity)

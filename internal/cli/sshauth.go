@@ -28,7 +28,7 @@ import (
 
 // readSecret meminta rahasia tanpa menampilkannya. Urutan seperti ssh: program SSH35_ASKPASS
 // bila diset, selain itu terminal. Rahasia tidak pernah diterima sebagai argumen.
-func readSecret(prompt string) (string, error) {
+func readSecretFrom(stdin io.Reader, prompt string) (string, error) {
 	if p := os.Getenv("SSH35_ASKPASS"); p != "" {
 		out, err := exec.Command(p, prompt).Output()
 		if err != nil {
@@ -37,7 +37,7 @@ func readSecret(prompt string) (string, error) {
 		return strings.TrimRight(string(out), "\r\n"), nil
 	}
 	fd := int(os.Stdin.Fd())
-	if !term.IsTerminal(fd) || Stdin != io.Reader(os.Stdin) {
+	if !term.IsTerminal(fd) || stdin != io.Reader(os.Stdin) {
 		return "", errors.New("a terminal is needed to type the password (or set SSH35_ASKPASS)")
 	}
 	fmt.Fprint(os.Stderr, prompt)
@@ -45,6 +45,8 @@ func readSecret(prompt string) (string, error) {
 	fmt.Fprintln(os.Stderr)
 	return string(b), err
 }
+
+func readSecret(prompt string) (string, error) { return readSecretFrom(Stdin, prompt) }
 
 // isOpenSSHKey membedakan private key OpenSSH/PEM biasa dari kunci SSH35.
 func isOpenSSHKey(path string) bool {
@@ -56,7 +58,7 @@ func isOpenSSHKey(path string) bool {
 	return strings.HasPrefix(head, "-----BEGIN") && strings.Contains(head, "PRIVATE KEY") && !strings.Contains(head, "SSH35")
 }
 
-func loadSSHSigner(path string, profile agility.Profile) (ssh.Signer, error) {
+func loadSSHSigner(stdin io.Reader, path string, profile agility.Profile) (ssh.Signer, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -64,7 +66,7 @@ func loadSSHSigner(path string, profile agility.Profile) (ssh.Signer, error) {
 	s, err := ssh.ParsePrivateKey(b)
 	var missing *ssh.PassphraseMissingError
 	if errors.As(err, &missing) {
-		pw, perr := readSecret("Passphrase for " + path + ": ")
+		pw, perr := readSecretFrom(stdin, "Passphrase for "+path+": ")
 		if perr != nil {
 			return nil, perr
 		}
@@ -92,7 +94,7 @@ func sshAuthMethods(o connectOpts, profile agility.Profile, user, target string)
 	var methods []ssh.AuthMethod
 	if !o.password {
 		if o.ssh2Key != "" {
-			s, err := loadSSHSigner(o.ssh2Key, profile)
+			s, err := loadSSHSigner(o.stdin, o.ssh2Key, profile)
 			if err != nil {
 				return nil, err
 			}
@@ -105,7 +107,7 @@ func sshAuthMethods(o connectOpts, profile agility.Profile, user, target string)
 					if _, err := os.Stat(p); err != nil {
 						continue
 					}
-					s, err := loadSSHSigner(p, profile)
+					s, err := loadSSHSigner(o.stdin, p, profile)
 					if err != nil {
 						fmt.Fprintln(os.Stderr, "ssh3: key skipped:", err)
 						continue
@@ -116,7 +118,7 @@ func sshAuthMethods(o connectOpts, profile agility.Profile, user, target string)
 			}))
 		}
 	}
-	ask := func() (string, error) { return readSecret(fmt.Sprintf("Password %s@%s: ", user, target)) }
+	ask := func() (string, error) { return readSecretFrom(o.stdin, fmt.Sprintf("Password %s@%s: ", user, target)) }
 	methods = append(methods, ssh.PasswordCallback(ask),
 		ssh.KeyboardInteractive(func(_, _ string, questions []string, echos []bool) ([]string, error) {
 			ans := make([]string, len(questions))
@@ -137,7 +139,7 @@ func sshAuthMethods(o connectOpts, profile agility.Profile, user, target string)
 
 // hostKeys memverifikasi known_hosts; acceptNew menambahkan host yang BELUM dikenal.
 // Kunci yang berubah selalu ditolak. algs = jenis kunci yang sudah tercatat untuk host itu.
-func hostKeys(path, addr string, acceptNew bool) (cb ssh.HostKeyCallback, algs []string, err error) {
+func hostKeys(stdin io.Reader, path, addr string, acceptNew bool) (cb ssh.HostKeyCallback, algs []string, err error) {
 	if path == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
@@ -180,7 +182,7 @@ func hostKeys(path, addr string, acceptNew bool) (cb ssh.HostKeyCallback, algs [
 		if len(ke.Want) > 0 {
 			return fmt.Errorf("HOST KEY FOR %s CHANGED (%s); possible attack. Check %s", host, fp, path)
 		}
-		if !acceptNew && !confirmHost(host, key.Type(), fp) {
+		if !acceptNew && !confirmHost(stdin, host, key.Type(), fp) {
 			return fmt.Errorf("host %s is not known yet (%s %s); verify it, then use --accept-new", host, key.Type(), fp)
 		}
 		f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
@@ -195,9 +197,9 @@ func hostKeys(path, addr string, acceptNew bool) (cb ssh.HostKeyCallback, algs [
 }
 
 // confirmHost bertanya seperti ssh saat host baru; tanpa terminal jawabannya selalu tidak.
-func confirmHost(host, keyType, fingerprint string) bool {
+func confirmHost(stdin io.Reader, host, keyType, fingerprint string) bool {
 	fd := int(os.Stdin.Fd())
-	if Stdin != io.Reader(os.Stdin) || !term.IsTerminal(fd) {
+	if stdin != io.Reader(os.Stdin) || !term.IsTerminal(fd) {
 		return false
 	}
 	fmt.Fprintf(os.Stderr, "Host %s is not known yet.\nKey fingerprint %s: %s\nContinue connecting (yes/no)? ", host, keyType, fingerprint)

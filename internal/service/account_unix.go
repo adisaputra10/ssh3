@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -52,6 +53,15 @@ func selfAccount() *Account {
 }
 
 func loginShell(name string) string {
+	if runtime.GOOS == "darwin" && name != "" && !strings.HasPrefix(name, "-") && !strings.ContainsRune(name, '/') {
+		if out, err := exec.Command("dscl", ".", "-read", "/Users/"+name, "UserShell").Output(); err == nil {
+			if _, sh, ok := strings.Cut(strings.TrimSpace(string(out)), "UserShell:"); ok {
+				if sh = strings.TrimSpace(sh); sh != "" {
+					return sh
+				}
+			}
+		}
+	}
 	f, err := os.Open("/etc/passwd")
 	if err == nil {
 		defer f.Close()
@@ -79,8 +89,14 @@ func checkOwned(path string, uid uint32) error {
 // runAs mengarahkan perintah ke akun: identitas, direktori, dan lingkungan bersih.
 func runAs(c *exec.Cmd, a *Account) {
 	path := "/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games"
+	if runtime.GOOS == "darwin" {
+		path = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+	}
 	if a.UID == 0 {
 		path = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+		if runtime.GOOS == "darwin" {
+			path = "/opt/homebrew/sbin:/opt/homebrew/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+		}
 	}
 	c.Env = []string{"HOME=" + a.Home, "USER=" + a.Name, "LOGNAME=" + a.Name, "SHELL=" + a.Shell, "PATH=" + path}
 	if lang := os.Getenv("LANG"); lang != "" {

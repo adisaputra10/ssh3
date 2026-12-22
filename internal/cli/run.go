@@ -22,6 +22,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -179,7 +180,11 @@ func selfSigned(host string) (*tls.Config, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	tpl := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: "ssh35"},
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
+	if err != nil {
+		return nil, nil, err
+	}
+	tpl := &x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: "ssh35"},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(365 * 24 * time.Hour),
 		IsCA: true, BasicConstraintsValid: true,
 		KeyUsage:    x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
@@ -250,44 +255,44 @@ func auditLog(path string) (func(string, service.Principal, service.Request, uin
 }
 
 // build35 menyiapkan SSH3.5 Listener; peran server tidak aktif tanpa konfigurasi eksplisit.
-func build35(o serverOpts, nested bool) (*ls35.Server, *identity.Key, *authorized, agility.Profile, error) {
+func build35(o serverOpts, nested bool) (*ls35.Server, *identity.Key, *authorized, agility.Profile, func(string, service.Principal, service.Request, uint32, error), error) {
 	if *o.hostKey == "" || (*o.authKeys == "" && *o.trusted == "" && *o.passwords == "") {
-		return nil, nil, nil, "", usagef("explicit configuration required: --host-key and --authorized-keys or --trusted-ca; no listener was opened")
+		return nil, nil, nil, "", nil, usagef("explicit configuration required: --host-key and --authorized-keys or --trusted-ca; no listener was opened")
 	}
 	p, err := agility.ParseProfile(*o.profile)
 	if err != nil {
-		return nil, nil, nil, "", err
+		return nil, nil, nil, "", nil, err
 	}
 	host, err := loadKey(*o.hostKey)
 	if err != nil {
-		return nil, nil, nil, "", err
+		return nil, nil, nil, "", nil, err
 	}
 	if *o.passwords != "" && nested {
-		return nil, nil, nil, "", usagef("--password-file is only for `server` (the SSH2 path), not the agent")
+		return nil, nil, nil, "", nil, usagef("--password-file is only for `server` (the SSH2 path), not the agent")
 	}
 	auth := &authorized{ids: map[string]string{}, keys: map[string]bool{}}
 	if *o.authKeys != "" {
 		if auth, err = loadAuthorized(*o.authKeys); err != nil {
-			return nil, nil, nil, "", err
+			return nil, nil, nil, "", nil, err
 		}
 	}
 	var cas []*identity.PublicKey
 	if *o.trusted != "" {
 		if cas, err = loadPublicKeys(*o.trusted); err != nil {
-			return nil, nil, nil, "", err
+			return nil, nil, nil, "", nil, err
 		}
 	}
 	lim, err := resource.For(*o.res, resource.Probe())
 	if err != nil {
-		return nil, nil, nil, "", err
+		return nil, nil, nil, "", nil, err
 	}
 	audit, err := auditLog(*o.audit)
 	if err != nil {
-		return nil, nil, nil, "", err
+		return nil, nil, nil, "", nil, err
 	}
 	tlsConf, _, err := selfSigned("")
 	if err != nil {
-		return nil, nil, nil, "", err
+		return nil, nil, nil, "", nil, err
 	}
 	eng35 := engine(audit)
 	eng35.Trace = o.trace
@@ -300,7 +305,7 @@ func build35(o serverOpts, nested bool) (*ls35.Server, *identity.Key, *authorize
 			}
 			return service.Principal{}, errors.New("key not allowed")
 		}})
-	return srv, host, auth, p, err
+	return srv, host, auth, p, audit, err
 }
 
 // ssh2HostKey memuat atau membuat kunci host Ed25519 untuk jalur SSH2.
@@ -332,7 +337,7 @@ func runServer(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	if err := parse(fs, args); err != nil {
 		return err
 	}
-	srv, host, auth, profile, err := build35(o, false)
+	srv, host, auth, profile, audit, err := build35(o, false)
 	if err != nil {
 		return err
 	}
@@ -381,10 +386,7 @@ func runServer(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	if wantTCP { // SSH2 hanya dibuka bila ada kunci OpenSSH atau password yang diaktifkan.
 		signer, err := ssh2HostKey(*o.hostKey + ".ssh2")
 		if err != nil {
-			return err
-		}
-		audit, err := auditLog(*o.audit)
-		if err != nil {
+			_ = ln.Close()
 			return err
 		}
 		var pwAuth func(string, []byte) (service.Principal, error)
@@ -404,6 +406,7 @@ func runServer(ctx context.Context, args []string, stdout, stderr io.Writer) err
 				return service.Principal{}, errors.New("key not allowed")
 			}})
 		if err != nil {
+			_ = ln.Close()
 			return err
 		}
 		defer s2.Close()
@@ -781,7 +784,7 @@ func runAgent(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	if *logRelay {
 		o.trace = relayTrace(ag.Log)
 	}
-	srv, host, _, _, err := build35(o, true)
+	srv, host, _, _, _, err := build35(o, true)
 	if err != nil {
 		return err
 	}
@@ -817,19 +820,41 @@ func defaultIdentity() string { return filepath.Join(filepath.Dir(defaultPins())
 
 func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 
-func defaultPins() string {
+func userConfigBase() string {
+	if runtime.GOOS == "darwin" {
+		if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" && filepath.IsAbs(xdg) {
+			return xdg
+		}
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, ".config")
+		}
+	}
 	d, err := os.UserConfigDir()
 	if err != nil {
-		d = "."
+		return "."
 	}
+	return d
+}
+
+func defaultPins() string {
+	d := userConfigBase()
 	dir := filepath.Join(d, "ssh3")
 	migrateConfigDir(filepath.Join(d, "ssh35"), dir)
+	if runtime.GOOS == "darwin" && os.Getenv("XDG_CONFIG_HOME") == "" {
+		if oldBase, err := os.UserConfigDir(); err == nil && oldBase != d {
+			migrateConfigDir(filepath.Join(oldBase, "ssh3"), dir)
+			migrateConfigDir(filepath.Join(oldBase, "ssh35"), dir)
+		}
+	}
 	return filepath.Join(dir, "pins.json")
 }
 
-// migrateConfigDir memindahkan folder config lama (ssh35) ke ssh3 sekali, bila yang baru belum ada.
+// migrateConfigDir memindahkan folder config lama ke dir sekali, bila yang baru belum ada.
 func migrateConfigDir(old, dir string) {
 	if fileExists(dir) || !fileExists(old) {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
 		return
 	}
 	_ = os.Rename(old, dir)
@@ -841,11 +866,16 @@ type connectOpts struct {
 	remoteUser                                                              string // diminta lewat user@ atau ssh config
 	fallback                                                                bool   // SSH3.5 tidak menjawab; SSH2 dipilih otomatis
 	port                                                                    string
+	stdin                                                                   io.Reader
 }
 
 func runConnect(ctx context.Context, args []string, stdout, stderr io.Writer) (int, error) {
+	return runConnectWithStdin(ctx, args, Stdin, stdout, stderr)
+}
+
+func runConnectWithStdin(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
 	fs := flags("connect", stderr)
-	var o connectOpts
+	o := connectOpts{stdin: stdin}
 	fs.StringVar(&o.key, "i", "", "SSH3.5 identity key")
 	fs.StringVar(&o.hostID, "host-id", "", "expected server Device ID")
 	fs.BoolVar(&o.acceptNew, "accept-new", false, "trust a new server and store its pin")
@@ -1051,7 +1081,7 @@ func preferSSH35(ctx context.Context, pinsPath, target, port string) (c choice35
 }
 
 func connectSSH2(ctx context.Context, o connectOpts, p agility.Profile, user, target, command string, stdout, stderr io.Writer, logf func(string, ...any)) (int, error) {
-	hk, algs, err := hostKeys(o.knownHosts, target, o.acceptNew)
+	hk, algs, err := hostKeys(o.stdin, o.knownHosts, target, o.acceptNew)
 	if err != nil {
 		return 0, err
 	}
@@ -1082,14 +1112,14 @@ func connectSSH2(ctx context.Context, o connectOpts, p agility.Profile, user, ta
 		return 0, err
 	}
 	forward := func() {
-		if Stdin != nil {
-			_, _ = io.Copy(in, Stdin)
+		if o.stdin != nil {
+			_, _ = io.Copy(in, o.stdin)
 		}
 		_ = in.Close()
 	}
 	if command == "" {
 		fd := int(os.Stdin.Fd())
-		isTTY := Stdin == io.Reader(os.Stdin) && term.IsTerminal(fd)
+		isTTY := o.stdin == io.Reader(os.Stdin) && term.IsTerminal(fd)
 		if o.tty || isTTY {
 			cols, rows := 80, 24
 			if w, h, err := term.GetSize(int(os.Stdout.Fd())); err == nil {
@@ -1258,7 +1288,7 @@ func connectSSH35(cx, ctx context.Context, o connectOpts, p agility.Profile, pin
 		switch {
 		case want != "" && seen == want:
 			return nil
-		case want == "" && (o.acceptNew || confirmHost(pinKey, "SSH3", seen)):
+		case want == "" && (o.acceptNew || confirmHost(o.stdin, pinKey, "SSH3", seen)):
 			return nil
 		case want == "":
 			return core.Errorf(core.CodeAuthFailed, "unknown server (ID %s); verify it, then use --host-id", seen)
@@ -1285,7 +1315,7 @@ func connectSSH35(cx, ctx context.Context, o connectOpts, p agility.Profile, pin
 	if command == "" { // shell interaktif
 		typ = "shell"
 		fd := int(os.Stdin.Fd())
-		isTTY := Stdin == io.Reader(os.Stdin) && term.IsTerminal(fd)
+		isTTY := o.stdin == io.Reader(os.Stdin) && term.IsTerminal(fd)
 		if o.tty || isTTY {
 			pty = true
 			cols, rows := 80, 24
@@ -1310,10 +1340,10 @@ func connectSSH35(cx, ctx context.Context, o connectOpts, p agility.Profile, pin
 		return 0, err
 	}
 	go func() {
-		if Stdin != nil {
-			var in io.Reader = Stdin
+		if o.stdin != nil {
+			var in io.Reader = o.stdin
 			if pty { // mode raw: Ctrl-C datang sebagai byte, bukan sinyal
-				in = &interruptReader{r: Stdin, lost: &lost, abort: func() { s.Abort(errInterrupted) }}
+				in = &interruptReader{r: o.stdin, lost: &lost, abort: func() { s.Abort(errInterrupted) }}
 			}
 			_, _ = io.Copy(ch, in)
 		}

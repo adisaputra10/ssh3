@@ -68,6 +68,7 @@ type Session struct {
 	mu      sync.Mutex
 	conn    *quic.Conn
 	tr      *quic.Transport
+	ownPC   net.PacketConn
 	hc      *http3.ClientConn
 	ctl     *http3.RequestStream
 	id      string
@@ -130,11 +131,13 @@ func Dial(ctx context.Context, addr string, cfg Config) (*Session, error) {
 
 func (s *Session) connect(ctx context.Context, ticket string) error {
 	pc, raddr := s.cfg.PacketConn, s.cfg.RemoteAddr
+	ownPC := false
 	if s.cfg.Redial != nil && ticket != "" {
 		var err error
 		if pc, raddr, err = s.cfg.Redial(ctx); err != nil {
 			return err
 		}
+		ownPC = true
 	}
 	if pc == nil {
 		var err error
@@ -142,11 +145,18 @@ func (s *Session) connect(ctx context.Context, ticket string) error {
 		if err != nil {
 			return err
 		}
+		ownPC = true
+	}
+	closePC := func() {
+		if ownPC {
+			_ = pc.Close()
+		}
 	}
 	if raddr == nil {
 		var err error
 		raddr, err = net.ResolveUDPAddr("udp", s.addr)
 		if err != nil {
+			closePC()
 			return err
 		}
 	}
@@ -161,7 +171,14 @@ func (s *Session) connect(ctx context.Context, ticket string) error {
 	}
 	qc, err := tr.Dial(ctx, raddr, tlsConf, qcfg)
 	if err != nil {
+		_ = tr.Close()
+		closePC()
 		return err
+	}
+	abort := func() {
+		_ = qc.CloseWithError(0, "")
+		_ = tr.Close()
+		closePC()
 	}
 	st := qc.ConnectionState().TLS
 	h3 := &http3.Transport{EnableDatagrams: true}
@@ -169,20 +186,24 @@ func (s *Session) connect(ctx context.Context, ticket string) error {
 	select {
 	case <-hc.ReceivedSettings():
 	case <-ctx.Done():
-		_ = qc.CloseWithError(0, "")
+		abort()
 		return ctx.Err()
 	}
 	if !hc.Settings().EnableExtendedConnect {
 		_ = qc.CloseWithError(0, "no extended connect")
+		_ = tr.Close()
+		closePC()
 		return errors.New("ssh35: server without Extended CONNECT (not an SSH3.5 server)")
 	}
 	exp, err := st.ExportKeyingMaterial(wire.ExporterAuth, nil, 32)
 	if err != nil {
+		abort()
 		return err
 	}
 	pubRaw := s.cfg.Key.Public().Marshal()
 	sig, err := s.cfg.Key.Sign(identity.RoleClient, exp, []byte("ssh35|"+wire.Version+"|"+string(s.cfg.Profile)))
 	if err != nil {
+		abort()
 		return err
 	}
 	req, _ := http.NewRequestWithContext(ctx, http.MethodConnect, "https://"+s.addr+"/.ssh35", nil)
@@ -202,43 +223,46 @@ func (s *Session) connect(ctx context.Context, ticket string) error {
 	}
 	rs, err := hc.OpenRequestStream(ctx)
 	if err != nil {
+		abort()
 		return err
 	}
 	if err := rs.SendRequestHeader(req); err != nil {
+		abort()
 		return err
 	}
 	resp, err := rs.ReadResponse()
 	if err != nil {
+		abort()
 		return err
 	}
 	if resp.StatusCode != 200 {
-		_ = qc.CloseWithError(0, "")
+		abort()
 		return parseErr(resp)
 	}
 	// Verifikasi server (FR-401, dua arah).
 	hidRaw, err1 := base64.RawStdEncoding.DecodeString(resp.Header.Get(wire.HHostID))
 	hsig, err2 := base64.RawStdEncoding.DecodeString(resp.Header.Get(wire.HHostSig))
 	if err1 != nil || err2 != nil {
-		_ = qc.CloseWithError(0, "")
+		abort()
 		return core.Errorf(core.CodeAuthFailed, "the server reply carries no identity")
 	}
 	hpub, err := identity.ParsePublic(hidRaw)
 	if err != nil {
-		_ = qc.CloseWithError(0, "")
+		abort()
 		return err
 	}
 	sid := resp.Header.Get(wire.HSessionID)
 	if err := hpub.Verify(identity.RoleServer, exp, lis.HostExtra(pubRaw, sid), hsig); err != nil {
-		_ = qc.CloseWithError(0, "")
+		abort()
 		return core.Errorf(core.CodeAuthFailed, "invalid server identity proof: %v", err)
 	}
 	if err := s.cfg.HostCheck(hpub); err != nil {
-		_ = qc.CloseWithError(0, "")
+		abort()
 		return err
 	}
 	// Server lama mengabaikan header user dan akan memakai usernya sendiri (bisa root).
 	if s.cfg.User != "" && resp.Header.Get(wire.HUser) != s.cfg.User {
-		_ = qc.CloseWithError(0, "")
+		abort()
 		return core.Errorf(core.CodeAuthFailed, "the server does not support user selection; update the server")
 	}
 	kex := []string{agility.KEXX25519TLS}
@@ -248,21 +272,33 @@ func (s *Session) connect(ctx context.Context, ticket string) error {
 	suite, err := agility.Registry{}.Resolve(s.cfg.Profile, agility.PeerCaps{Protocol: agility.SSH35, KEX: kex,
 		Identity: []agility.IdentityAlg{hpub.Alg()}, RSABits: hpub.RSABits()})
 	if err != nil {
-		_ = qc.CloseWithError(0, "")
+		abort()
 		return core.Errorf(core.CodeProfileRejected, "%v", err)
 	}
 	ttl, _ := strconv.Atoi(resp.Header.Get(wire.HResumeTTL))
 	connTag, _ := st.ExportKeyingMaterial(wire.ExporterConn, nil, 16)
 
 	s.mu.Lock()
+	oldTr, oldPC := s.tr, s.ownPC
 	s.serverUser = resp.Header.Get(wire.HServerUser)
 	s.conn, s.tr, s.hc, s.ctl, s.id, s.hostPub = qc, tr, hc, rs, sid, hpub
+	if ownPC {
+		s.ownPC = pc
+	} else {
+		s.ownPC = nil
+	}
 	s.ttl = time.Duration(ttl) * time.Second
 	s.suite, s.curve = suite, st.CurveID
 	s.gen++
 	gen := s.gen
 	s.connTag = connTag
 	s.mu.Unlock()
+	if oldTr != nil {
+		_ = oldTr.Close()
+	}
+	if oldPC != nil {
+		_ = oldPC.Close()
+	}
 
 	go s.readControl(rs, gen)
 	go s.watch(qc, gen)
@@ -322,6 +358,7 @@ func (s *Session) watch(qc *quic.Conn, gen int) {
 	if s.cfg.OnDisconnect != nil {
 		s.cfg.OnDisconnect()
 	}
+	var lastErr error
 	for i := 0; i < 50; i++ {
 		s.mu.Lock()
 		closed, g := s.closed, s.gen
@@ -338,12 +375,14 @@ func (s *Session) watch(qc *quic.Conn, gen int) {
 			}
 			return
 		}
+		lastErr = err
 		if c, ok := core.CodeOf(err); ok && c == core.CodeResumeExpired {
 			s.failAll(err)
 			return
 		}
 		time.Sleep(time.Duration(100*(i+1)) * time.Millisecond)
 	}
+	s.failAll(fmt.Errorf("ssh35: failed to reconnect after 50 attempts: %w", lastErr))
 }
 
 func (s *Session) failAll(err error) {
@@ -420,16 +459,24 @@ func (s *Session) Close() error {
 		return nil
 	}
 	s.closed = true
-	ctl, qc := s.ctl, s.conn
+	ctl, qc, tr, ownPC := s.ctl, s.conn, s.tr, s.ownPC
+	s.tr, s.ownPC = nil, nil
 	s.mu.Unlock()
 	if ctl != nil {
 		_, _ = ctl.Write(wire.Encode(wire.Goaway, nil))
 		time.Sleep(20 * time.Millisecond)
 	}
+	var err error
 	if qc != nil {
-		return qc.CloseWithError(0, "bye")
+		err = qc.CloseWithError(0, "bye")
 	}
-	return nil
+	if tr != nil {
+		_ = tr.Close()
+	}
+	if ownPC != nil {
+		_ = ownPC.Close()
+	}
+	return err
 }
 
 // Abort menggagalkan semua channel lalu menutup sesi (pengguna berhenti menunggu resume).
@@ -512,23 +559,33 @@ func (c *Chan) attach(ctx context.Context) error {
 	c.mu.Unlock()
 	req.Header.Set(wire.HRecv, strconv.FormatUint(recv, 10))
 	if err := rs.SendRequestHeader(req); err != nil {
+		rs.CancelRead(0)
+		rs.CancelWrite(0)
 		return err
 	}
 	resp, err := rs.ReadResponse()
 	if err != nil {
+		rs.CancelRead(0)
+		rs.CancelWrite(0)
 		return err
 	}
 	if resp.StatusCode != 200 {
+		rs.CancelRead(0)
+		rs.CancelWrite(0)
 		return parseErr(resp)
 	}
 	inRecv, _ := strconv.ParseUint(resp.Header.Get(wire.HInRecv), 10, 64)
 	// Kirim ulang input yang belum diterima server.
 	frames, _, gap := c.in.From(inRecv)
 	if gap > 0 {
+		rs.CancelRead(0)
+		rs.CancelWrite(0)
 		return fmt.Errorf("ssh35: %d bytes of input lost, the resume cannot continue", gap)
 	}
 	for _, f := range frames {
 		if _, err := rs.Write(f); err != nil {
+			rs.CancelRead(0)
+			rs.CancelWrite(0)
 			return err
 		}
 	}

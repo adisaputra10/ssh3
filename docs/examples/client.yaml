@@ -1,4 +1,4 @@
-# Klien: simpan sebagai %AppData%\ssh3\client.yaml (Linux: ~/.config/ssh3/client.yaml).
+# Klien: simpan sebagai %AppData%\ssh3\client.yaml (Linux/macOS: ~/.config/ssh3/client.yaml).
 # Setelah itu `ssh3 web1` dan `ssh3 ls` cukup.
 relay: relay.contoh.com:4433
 relay-ca: relay.pem           # sertifikat relay, di folder yang sama
