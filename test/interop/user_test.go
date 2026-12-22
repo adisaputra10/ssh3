@@ -117,7 +117,7 @@ func TestUserAtHost_RunsAsThatUser(t *testing.T) {
 	}
 	// Catatan sesi di relay: layar shell ber-PTY terekam, ketikan tanpa gema (password) tidak.
 	must(`cd /k && (ssh35 relay --listen 127.0.0.1:4433 --cert-out r.pem --allow-any-agent --log-dir /k/logs >relay.log 2>&1 &); sleep 1;
-		(ssh35 agent --relay 127.0.0.1:4433 --relay-ca r.pem --name catat --host-key host --authorized-keys central --log-to-relay >agent.log 2>&1 &); sleep 2; grep -q terdaftar agent.log`)
+		(ssh35 agent --relay 127.0.0.1:4433 --relay-ca r.pem --name catat --host-key host --authorized-keys central --log-to-relay >agent.log 2>&1 &); sleep 2; grep -q registered agent.log`)
 	must(`cd /k && (sleep 1; echo 'echo perintah-terlihat; stty -echo; read x; stty echo'; sleep 1; echo RahasiaSekali9; sleep 1; echo exit) |
 		ssh35 connect -tt -i admin --pins /k/pins-relay --accept-new --relay 127.0.0.1:4433 --relay-ca r.pem alice@catat >/dev/null 2>&1; sleep 1`)
 	logged := must(`cat /k/logs/catat/sessions-*.log`)

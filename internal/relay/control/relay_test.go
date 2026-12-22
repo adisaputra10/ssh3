@@ -209,7 +209,7 @@ func TestFR309_WrongIDCannotReachOtherAgent(t *testing.T) {
 	w.startAgent(t)
 	other := key(t).Public().DeviceID()
 	_, err := w.dial(t, other)
-	if err == nil || !strings.Contains(err.Error(), "tidak terdaftar") {
+	if err == nil || !strings.Contains(err.Error(), "is not registered") {
 		t.Fatalf("ID tak terdaftar harus ditolak relay: %v", err)
 	}
 }

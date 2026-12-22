@@ -37,7 +37,7 @@ func daemonArgs(path string, section map[string]any) (args []string, enabled boo
 		if key == "enabled" {
 			on, ok := raw.(bool)
 			if !ok {
-				return nil, false, errors.New("enabled harus true atau false")
+				return nil, false, errors.New("enabled must be true or false")
 			}
 			if !on {
 				return nil, false, nil
@@ -74,7 +74,7 @@ func (l *lockedWriter) Write(p []byte) (int, error) {
 
 func runDaemon(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flags("daemon", stderr)
-	path := fs.String("config", defaultDaemonConfig(), "berkas konfigurasi YAML")
+	path := fs.String("config", defaultDaemonConfig(), "YAML config file")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -88,7 +88,7 @@ func runDaemon(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	}
 	for name := range conf {
 		if !slices.Contains(daemonRoles, name) {
-			return usagef("config %s: bagian tidak dikenal %q (server, relay, agent)", *path, name)
+			return usagef("config %s: unknown section %q (server, relay, agent)", *path, name)
 		}
 	}
 	roles := map[string][]string{}
@@ -106,7 +106,7 @@ func runDaemon(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		}
 	}
 	if len(roles) == 0 {
-		return usagef("config %s: tidak ada peran yang aktif", *path)
+		return usagef("config %s: no role is enabled", *path)
 	}
 
 	out, errw := &lockedWriter{w: stdout}, &lockedWriter{w: stderr}
@@ -122,7 +122,7 @@ func runDaemon(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		if name == "agent" && roles["relay"] != nil {
 			waitRelayCert(cx, conf["agent"], *path)
 		}
-		fmt.Fprintf(out, "peran %s aktif\n", name)
+		fmt.Fprintf(out, "role %s active\n", name)
 		go func() {
 			err := run[name](cx, a, out, errw)
 			if err != nil {

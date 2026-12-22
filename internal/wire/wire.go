@@ -66,7 +66,7 @@ const MaxPayload = 64 * 1024
 const HeaderLen = 5
 
 // ErrFrameTooLarge menandai frame melebihi batas.
-var ErrFrameTooLarge = errors.New("wire: frame terlalu besar")
+var ErrFrameTooLarge = errors.New("wire: frame too large")
 
 // Encode membentuk satu frame utuh.
 func Encode(t FrameType, p []byte) []byte {

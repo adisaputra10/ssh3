@@ -45,7 +45,7 @@ import (
 	"github.com/adisaputra10/ssh3/internal/service"
 )
 
-var errUsage = errors.New("argumen tidak lengkap")
+var errUsage = errors.New("incomplete arguments")
 
 func usagef(format string, a ...any) error {
 	return fmt.Errorf("%w: "+format, append([]any{errUsage}, a...)...)
@@ -68,8 +68,8 @@ func parse(fs *flag.FlagSet, args []string) error {
 
 func keygen(args []string, stdout, stderr io.Writer) error {
 	fs := flags("keygen", stderr)
-	kind := fs.String("t", string(identity.KindMLDSA65Ed25519), "jenis kunci")
-	file := fs.String("f", "", "berkas kunci privat (bawaan: identitas klien)")
+	kind := fs.String("t", string(identity.KindMLDSA65Ed25519), "key type")
+	file := fs.String("f", "", "private key file (default: the client identity)")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -80,7 +80,7 @@ func keygen(args []string, stdout, stderr io.Writer) error {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(stdout, "identitas sudah ada: %s\n%s", *file, pub)
+			fmt.Fprintf(stdout, "identity already exists: %s\n%s", *file, pub)
 			return nil
 		}
 		if err := os.MkdirAll(filepath.Dir(*file), 0o700); err != nil {
@@ -88,7 +88,7 @@ func keygen(args []string, stdout, stderr io.Writer) error {
 		}
 		defer func() {
 			if pub, err := os.ReadFile(*file + ".pub"); err == nil {
-				fmt.Fprintf(stdout, "\ntambahkan baris ini ke authorized_keys server atau agent:\n%s", pub)
+				fmt.Fprintf(stdout, "\nadd this line to the authorized_keys of the server or agent:\n%s", pub)
 			}
 		}()
 	}
@@ -108,7 +108,7 @@ func keygen(args []string, stdout, stderr io.Writer) error {
 	if err := os.WriteFile(*file+".pub", []byte(k.Public().MarshalAuthorized()+"\n"), 0o644); err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "kunci: %s\npublik: %s.pub\nDevice ID: %s\n", *file, *file, k.Public().DeviceID())
+	fmt.Fprintf(stdout, "key: %s\npublic: %s.pub\nDevice ID: %s\n", *file, *file, k.Public().DeviceID())
 	return nil
 }
 
@@ -151,24 +151,24 @@ func loadAuthorized(path string) (*authorized, error) {
 		case strings.HasPrefix(line, "ssh35-pub "):
 			p, err := identity.ParseAuthorized(line)
 			if err != nil {
-				return nil, fmt.Errorf("%s baris %d: %w", path, n+1, err)
+				return nil, fmt.Errorf("%s line %d: %w", path, n+1, err)
 			}
 			a.ids[p.DeviceID()] = path
 		default:
 			k, _, _, _, err := ssh.ParseAuthorizedKey([]byte(line))
 			if err != nil {
-				return nil, fmt.Errorf("%s baris %d: %w", path, n+1, err)
+				return nil, fmt.Errorf("%s line %d: %w", path, n+1, err)
 			}
 			if rk, ok := k.(ssh.CryptoPublicKey); ok {
 				if err := checkSSHKey(rk, k.Type()); err != nil {
-					return nil, fmt.Errorf("%s baris %d: %w", path, n+1, err)
+					return nil, fmt.Errorf("%s line %d: %w", path, n+1, err)
 				}
 			}
 			a.keys[string(k.Marshal())] = true
 		}
 	}
 	if len(a.ids)+len(a.keys) == 0 {
-		return nil, fmt.Errorf("%s: tidak ada kunci", path)
+		return nil, fmt.Errorf("%s: no key", path)
 	}
 	return a, nil
 }
@@ -207,13 +207,13 @@ type serverOpts struct {
 
 func serverFlags(fs *flag.FlagSet) serverOpts {
 	return serverOpts{
-		hostKey:   fs.String("host-key", "", "kunci host (ssh3 keygen)"),
-		authKeys:  fs.String("authorized-keys", "", "kunci yang diizinkan"),
-		profile:   fs.String("profile", string(agility.PQHybrid), "profil kripto"),
-		res:       fs.String("resource", "auto", "profil sumber daya: auto|server|laptop|mobile|edge"),
-		audit:     fs.String("audit-log", "", "berkas audit (JSON per baris)"),
-		trusted:   fs.String("trusted-ca", "", "kunci publik CA SSO yang dipercaya"),
-		passwords: fs.String("password-file", "", "aktifkan login password SSH2 (berkas dari `ssh3 passwd`)"),
+		hostKey:   fs.String("host-key", "", "host key (ssh3 keygen)"),
+		authKeys:  fs.String("authorized-keys", "", "authorized keys"),
+		profile:   fs.String("profile", string(agility.PQHybrid), "crypto profile"),
+		res:       fs.String("resource", "auto", "resource profile: auto|server|laptop|mobile|edge"),
+		audit:     fs.String("audit-log", "", "audit file (one JSON object per line)"),
+		trusted:   fs.String("trusted-ca", "", "trusted SSO CA public key"),
+		passwords: fs.String("password-file", "", "enable SSH2 password login (file from `ssh3 passwd`)"),
 	}
 }
 
@@ -252,7 +252,7 @@ func auditLog(path string) (func(string, service.Principal, service.Request, uin
 // build35 menyiapkan SSH3.5 Listener; peran server tidak aktif tanpa konfigurasi eksplisit.
 func build35(o serverOpts, nested bool) (*ls35.Server, *identity.Key, *authorized, agility.Profile, error) {
 	if *o.hostKey == "" || (*o.authKeys == "" && *o.trusted == "" && *o.passwords == "") {
-		return nil, nil, nil, "", usagef("butuh konfigurasi eksplisit: --host-key dan --authorized-keys atau --trusted-ca; tidak ada listener dibuka")
+		return nil, nil, nil, "", usagef("explicit configuration required: --host-key and --authorized-keys or --trusted-ca; no listener was opened")
 	}
 	p, err := agility.ParseProfile(*o.profile)
 	if err != nil {
@@ -263,7 +263,7 @@ func build35(o serverOpts, nested bool) (*ls35.Server, *identity.Key, *authorize
 		return nil, nil, nil, "", err
 	}
 	if *o.passwords != "" && nested {
-		return nil, nil, nil, "", usagef("--password-file hanya untuk `server` (jalur SSH2), bukan agent")
+		return nil, nil, nil, "", usagef("--password-file is only for `server` (the SSH2 path), not the agent")
 	}
 	auth := &authorized{ids: map[string]string{}, keys: map[string]bool{}}
 	if *o.authKeys != "" {
@@ -298,7 +298,7 @@ func build35(o serverOpts, nested bool) (*ls35.Server, *identity.Key, *authorize
 			if _, ok := auth.ids[k.DeviceID()]; ok {
 				return service.Principal{Name: k.DeviceID(), Source: "ssh35-id"}, nil
 			}
-			return service.Principal{}, errors.New("kunci tidak diizinkan")
+			return service.Principal{}, errors.New("key not allowed")
 		}})
 	return srv, host, auth, p, err
 }
@@ -328,7 +328,7 @@ func ssh2HostKey(path string) (ssh.Signer, error) {
 func runServer(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flags("server", stderr)
 	o := serverFlags(fs)
-	listen := fs.String("listen", "127.0.0.1:2222", "alamat; UDP untuk SSH3.5, TCP untuk SSH2")
+	listen := fs.String("listen", "127.0.0.1:2222", "address; UDP for SSH3.5, TCP for SSH2")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -390,7 +390,7 @@ func runServer(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		var pwAuth func(string, []byte) (service.Principal, error)
 		if len(users) > 0 {
 			pwAuth = passwordAuth(users)
-			fmt.Fprintf(stdout, "login password AKTIF untuk %d pengguna\n", len(users))
+			fmt.Fprintf(stdout, "password login ENABLED for %d users\n", len(users))
 		}
 		var account func(string) (*service.Account, error)
 		if service.CanSwitchUser() {
@@ -401,20 +401,20 @@ func runServer(ctx context.Context, args []string, stdout, stderr io.Writer) err
 				if auth.keys[string(k.Marshal())] || userHasSSHKey(u, k) {
 					return service.Principal{Name: u, Source: "publickey"}, nil
 				}
-				return service.Principal{}, errors.New("kunci tidak diizinkan")
+				return service.Principal{}, errors.New("key not allowed")
 			}})
 		if err != nil {
 			return err
 		}
 		defer s2.Close()
 		go func() { errc <- s2.Serve(ln) }()
-		fmt.Fprintf(stdout, "SSH2   mendengar di tcp/%s\nkunci host SSH2: %s", ln.Addr(), ssh.MarshalAuthorizedKey(signer.PublicKey()))
+		fmt.Fprintf(stdout, "SSH2   listening on tcp/%s\nSSH2 host key: %s", ln.Addr(), ssh.MarshalAuthorizedKey(signer.PublicKey()))
 	}
 	go func() { errc <- srv.Serve(pc) }()
 	defer srv.Close()
 	lim, _ := resource.For(*o.res, resource.Probe())
-	fmt.Fprintf(stdout, "profil sumber daya: %s (channel %d, replay %d KiB)\n", lim.Class, lim.MaxChannels, lim.ReplayBuf>>10)
-	fmt.Fprintf(stdout, "SSH3.5 mendengar di udp/%s\nDevice ID: %s\n", pc.LocalAddr(), host.Public().DeviceID())
+	fmt.Fprintf(stdout, "resource profile: %s (channel %d, replay %d KiB)\n", lim.Class, lim.MaxChannels, lim.ReplayBuf>>10)
+	fmt.Fprintf(stdout, "SSH3.5 listening on udp/%s\nDevice ID: %s\n", pc.LocalAddr(), host.Public().DeviceID())
 	select {
 	case <-ctx.Done():
 		return nil
@@ -425,7 +425,7 @@ func runServer(ctx context.Context, args []string, stdout, stderr io.Writer) err
 
 // ---- relay & agent ----
 
-// idList membaca baris "d35-... [nama]".
+// idList membaca baris "d35-... [name]".
 func idList(path string) (map[string]string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -438,7 +438,7 @@ func idList(path string) (map[string]string, error) {
 			continue
 		}
 		if err := identity.ParseDeviceID(f[0]); err != nil {
-			return nil, fmt.Errorf("%s baris %d: %w", path, n+1, err)
+			return nil, fmt.Errorf("%s line %d: %w", path, n+1, err)
 		}
 		name := ""
 		if len(f) > 1 {
@@ -472,23 +472,23 @@ func relayCert(certPath, host string) (*tls.Config, error) {
 
 func runRelay(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flags("relay", stderr)
-	listen := fs.String("listen", "127.0.0.1:4433", "alamat UDP")
-	certOut := fs.String("cert-out", "relay-cert.pem", "sertifikat relay (dipakai ulang bila sudah ada)")
-	authority := fs.String("authority", "", "host:port yang dipakai klien (wajib bila listen di 0.0.0.0)")
-	agentsFile := fs.String("agents", "", `agent yang boleh mendaftar: baris "d35-... nama"`)
-	anyAgent := fs.Bool("allow-any-agent", false, "izinkan agent mana pun (hanya untuk uji)")
-	logDir := fs.String("log-dir", "", "folder catatan sesi dari agent (satu berkas per hari)")
-	logOn := fs.Bool("log", true, "catatan sesi hidup/mati; tanpa opsi ini aktif bila --log-dir diisi")
-	logDays := fs.Int("log-days", 30, "simpan catatan sesi selama N hari")
-	clientsFile := fs.String("clients", "", "Device ID klien yang boleh menjalankan ls")
-	trustedCA := fs.String("trusted-ca", "", "kunci publik CA: pemegang sertifikatnya boleh ls")
-	token := fs.String("token", "", "token pendaftaran agent; beberapa dipisah koma (rotasi). Hanya untuk agent mendaftar")
-	tokenFile := fs.String("token-file", "", "berkas token pendaftaran agent, satu per baris (# = komentar)")
+	listen := fs.String("listen", "127.0.0.1:4433", "UDP address")
+	certOut := fs.String("cert-out", "relay-cert.pem", "relay certificate (reused if it already exists)")
+	authority := fs.String("authority", "", "host:port used by clients (required when listening on 0.0.0.0)")
+	agentsFile := fs.String("agents", "", `agents allowed to register: lines of "d35-... name"`)
+	anyAgent := fs.Bool("allow-any-agent", false, "allow any agent (for testing only)")
+	logDir := fs.String("log-dir", "", "folder for session logs from agents (one file per day)")
+	logOn := fs.Bool("log", true, "session log on/off; without this option it is on when --log-dir is set")
+	logDays := fs.Int("log-days", 30, "keep session logs for N days")
+	clientsFile := fs.String("clients", "", "Device IDs of clients allowed to run ls")
+	trustedCA := fs.String("trusted-ca", "", "CA public key: holders of its certificates may run ls")
+	token := fs.String("token", "", "agent registration token; several separated by commas (rotation). Only for agent registration")
+	tokenFile := fs.String("token-file", "", "agent registration token file, one per line (# = comment)")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
 	if (*agentsFile == "") == !*anyAgent {
-		return usagef("butuh konfigurasi eksplisit: tepat satu dari --agents FILE atau --allow-any-agent")
+		return usagef("explicit configuration required: exactly one of --agents FILE or --allow-any-agent")
 	}
 	cfg := control.Config{}
 	// Token hanya menjaga pendaftaran agent; ls, klien, dan catatan sesi tidak memakainya.
@@ -536,12 +536,12 @@ func runRelay(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	}
 	defer pc.Close()
 	if len(tokens) > 0 {
-		fmt.Fprintf(stdout, "pendaftaran agent butuh token (%d token aktif)\n", len(tokens))
+		fmt.Fprintf(stdout, "agent registration requires a token (%d active)\n", len(tokens))
 	}
 	auth := *authority
 	if auth == "" {
 		if pc.LocalAddr().(*net.UDPAddr).IP.IsUnspecified() {
-			return usagef("--authority wajib bila mendengar di semua antarmuka")
+			return usagef("--authority is required when listening on all interfaces")
 		}
 		auth = pc.LocalAddr().String()
 	}
@@ -556,11 +556,11 @@ func runRelay(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	logSet := false
 	fs.Visit(func(f *flag.Flag) { logSet = logSet || f.Name == "log" })
 	if *logOn && logSet && *logDir == "" {
-		return usagef("--log butuh --log-dir")
+		return usagef("--log needs --log-dir")
 	}
 	if *logDir != "" && *logOn {
 		if *logDays < 1 {
-			return usagef("--log-days minimal 1")
+			return usagef("--log-days must be at least 1")
 		}
 		sl, err := openSessionLog(*logDir, *logDays)
 		if err != nil {
@@ -569,12 +569,12 @@ func runRelay(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		defer sl.Close()
 		go sl.pruneEvery(ctx, time.Hour)
 		cfg.Log = sl.Write
-		fmt.Fprintf(stdout, "catatan sesi: %s (retensi %d hari)\n", *logDir, *logDays)
+		fmt.Fprintf(stdout, "session log: %s (retention %d days)\n", *logDir, *logDays)
 	}
 	r := control.New(cfg)
 	errc := make(chan error, 1)
 	go func() { errc <- r.Serve(pc) }()
-	fmt.Fprintf(stdout, "relay mendengar di udp/%s\nsertifikat: %s\n", pc.LocalAddr(), *certOut)
+	fmt.Fprintf(stdout, "relay listening on udp/%s\ncertificate: %s\n", pc.LocalAddr(), *certOut)
 	select {
 	case <-ctx.Done():
 		return r.Close()
@@ -602,7 +602,7 @@ func loadTokens(inline, file string) ([]string, error) {
 			return nil
 		}
 		if len(t) < 16 {
-			return usagef("token minimal 16 karakter (buat dengan `ssh3 token`)")
+			return usagef("a token must be at least 16 characters (create one with `ssh3 token`)")
 		}
 		out = append(out, t)
 		return nil
@@ -623,7 +623,7 @@ func loadTokens(inline, file string) ([]string, error) {
 			}
 		}
 		if len(out) == 0 && inline == "" {
-			return nil, usagef("%s: tidak ada token", file)
+			return nil, usagef("%s: no token", file)
 		}
 	}
 	return out, nil
@@ -641,9 +641,9 @@ func splitList(s string) []string {
 
 func runList(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flags("ls", stderr)
-	key := fs.String("i", "", "kunci klien")
-	relay := fs.String("relay", "", "relay host:port (boleh dipisah koma)")
-	ca := fs.String("relay-ca", "", "sertifikat relay (PEM)")
+	key := fs.String("i", "", "client key")
+	relay := fs.String("relay", "", "relay host:port (comma-separated allowed)")
+	ca := fs.String("relay-ca", "", "relay certificate (PEM)")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -675,7 +675,7 @@ func runList(ctx context.Context, args []string, stdout, stderr io.Writer) error
 		}
 	}
 	if len(keys) == 0 || *relay == "" {
-		return usagef("ls [-i KEY] [--relay HOST:PORT] [--relay-ca FILE]; tanpa opsi butuh client.yaml + `ssh3 keygen`, atau config agent")
+		return usagef("ls [-i KEY] [--relay HOST:PORT] [--relay-ca FILE]; without options it needs client.yaml + `ssh3 keygen`, or the agent config")
 	}
 	tc, err := relayTLS(*ca)
 	if err != nil {
@@ -747,7 +747,7 @@ func relayTLS(caFile string) (*tls.Config, error) {
 	}
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(b) {
-		return nil, fmt.Errorf("%s: bukan sertifikat PEM", caFile)
+		return nil, fmt.Errorf("%s: not a PEM certificate", caFile)
 	}
 	return &tls.Config{RootCAs: pool}, nil
 }
@@ -755,20 +755,20 @@ func relayTLS(caFile string) (*tls.Config, error) {
 func runAgent(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flags("agent", stderr)
 	o := serverFlags(fs)
-	relay := fs.String("relay", "", "relay host:port; beberapa dipisah koma (failover)")
-	caFile := fs.String("relay-ca", "", "sertifikat relay (PEM, boleh gabungan)")
-	name := fs.String("name", "", "nama node")
-	relayToken := fs.String("relay-token", "", "token untuk mendaftar ke relay yang mewajibkannya")
-	relayTokenFile := fs.String("relay-token-file", "", "berkas berisi token relay (satu baris)")
-	logRelay := fs.Bool("log-to-relay", true, "izinkan relay meminta catatan perintah dan layar shell (relay yang mengaktifkan; false = agent menolak)")
+	relay := fs.String("relay", "", "relay host:port; several separated by commas (failover)")
+	caFile := fs.String("relay-ca", "", "relay certificate (PEM, may be a bundle)")
+	name := fs.String("name", "", "node name")
+	relayToken := fs.String("relay-token", "", "token for registering with a relay that requires one")
+	relayTokenFile := fs.String("relay-token-file", "", "file containing the relay token (one line)")
+	logRelay := fs.Bool("log-to-relay", true, "allow the relay to request command and shell-screen logs (the relay enables it; false = the agent refuses)")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
 	if *relay == "" {
-		return usagef("butuh konfigurasi eksplisit: --relay")
+		return usagef("explicit configuration required: --relay")
 	}
 	if *name != "" && !control.ValidName(*name) {
-		return usagef("nama node tidak valid: huruf kecil, angka, titik, strip")
+		return usagef("invalid node name: lowercase letters, digits, dots, hyphens")
 	}
 	ag := &control.Agent{Name: *name, Token: strings.TrimSpace(*relayToken)}
 	if *relayTokenFile != "" {
@@ -846,27 +846,27 @@ type connectOpts struct {
 func runConnect(ctx context.Context, args []string, stdout, stderr io.Writer) (int, error) {
 	fs := flags("connect", stderr)
 	var o connectOpts
-	fs.StringVar(&o.key, "i", "", "kunci identitas SSH3.5")
-	fs.StringVar(&o.hostID, "host-id", "", "Device ID server yang diharapkan")
-	fs.BoolVar(&o.acceptNew, "accept-new", false, "percayai server baru dan simpan pin-nya")
-	fs.StringVar(&o.pins, "pins", defaultPins(), "berkas pin")
+	fs.StringVar(&o.key, "i", "", "SSH3.5 identity key")
+	fs.StringVar(&o.hostID, "host-id", "", "expected server Device ID")
+	fs.BoolVar(&o.acceptNew, "accept-new", false, "trust a new server and store its pin")
+	fs.StringVar(&o.pins, "pins", defaultPins(), "pin file")
 	fs.StringVar(&o.relay, "relay", "", "relay host:port")
-	fs.StringVar(&o.relayCA, "relay-ca", "", "sertifikat relay (PEM)")
-	fs.StringVar(&o.profile, "profile", string(agility.PQHybrid), "profil kripto")
-	fs.StringVar(&o.ssh2Key, "ssh2-key", "", "kunci privat OpenSSH untuk jalur SSH2")
-	fs.StringVar(&o.knownHosts, "known-hosts", "", "known_hosts untuk jalur SSH2")
-	fs.StringVar(&o.routes, "routes", "", "berkas memori router (default: di samping --pins)")
-	fs.BoolVar(&o.verbose, "v", false, "tampilkan protokol, jalur, dan algoritma")
-	fs.BoolVar(&o.force2, "2", false, "paksa SSH2")
-	fs.BoolVar(&o.force35, "3", false, "paksa SSH3.5")
-	fs.BoolVar(&o.tty, "tt", false, "paksa PTY untuk shell")
-	fs.BoolVar(&o.password, "password", false, "login dengan password (diminta lewat prompt)")
-	fs.StringVar(&o.port, "p", "22", "port bila TARGET tanpa port")
+	fs.StringVar(&o.relayCA, "relay-ca", "", "relay certificate (PEM)")
+	fs.StringVar(&o.profile, "profile", string(agility.PQHybrid), "crypto profile")
+	fs.StringVar(&o.ssh2Key, "ssh2-key", "", "OpenSSH private key for the SSH2 path")
+	fs.StringVar(&o.knownHosts, "known-hosts", "", "known_hosts for the SSH2 path")
+	fs.StringVar(&o.routes, "routes", "", "router memory file (default: next to --pins)")
+	fs.BoolVar(&o.verbose, "v", false, "show the protocol, path, and algorithms")
+	fs.BoolVar(&o.force2, "2", false, "force SSH2")
+	fs.BoolVar(&o.force35, "3", false, "force SSH3.5")
+	fs.BoolVar(&o.tty, "tt", false, "force a PTY for the shell")
+	fs.BoolVar(&o.password, "password", false, "log in with a password (asked at a prompt)")
+	fs.StringVar(&o.port, "p", "22", "port if TARGET has no port")
 	if err := parse(fs, args); err != nil {
 		return 0, err
 	}
 	if fs.NArg() < 1 || (o.force2 && o.force35) {
-		return 0, usagef("connect [-i KEY] [--password] [-p PORT] [USER@]HOST[:PORT] [PERINTAH...]")
+		return 0, usagef("connect [-i KEY] [--password] [-p PORT] [USER@]HOST[:PORT] [COMMAND...]")
 	}
 	target, command := fs.Arg(0), strings.Join(fs.Args()[1:], " ")
 	user := os.Getenv("USERNAME")
@@ -913,7 +913,7 @@ func runConnect(ctx context.Context, args []string, stdout, stderr io.Writer) (i
 		}
 		h := lookupSSHConfig(host)
 		if h.proxy != "" {
-			return 0, usagef("%s memakai ProxyJump/ProxyCommand di ~/.ssh/config, belum didukung; pakai ssh biasa untuk host ini", host)
+			return 0, usagef("%s uses ProxyJump/ProxyCommand in ~/.ssh/config, which is not supported yet; use plain ssh for this host", host)
 		}
 		if h.hostName != "" {
 			host = strings.ReplaceAll(h.hostName, "%h", host)
@@ -951,7 +951,7 @@ func runConnect(ctx context.Context, args []string, stdout, stderr io.Writer) (i
 			o.key, o.ssh2Key, target = c.key, "", c.addr
 		case c.key != "" && c.known:
 			// Server ini pernah SSH3.5: turun ke SSH2 diizinkan, tetapi tidak diam-diam.
-			fmt.Fprintf(stderr, "ssh3: PERINGATAN: %s biasanya SSH3 tetapi UDP tidak menjawab; memakai SSH2 (TCP).\n", c.addr)
+			fmt.Fprintf(stderr, "ssh3: WARNING: %s is normally SSH3 but UDP did not answer; using SSH2 (TCP).\n", c.addr)
 			o.fallback, target = true, c.addr
 			if o.remoteUser == "" && c.user != "" {
 				user = c.user
@@ -959,10 +959,10 @@ func runConnect(ctx context.Context, args []string, stdout, stderr io.Writer) (i
 		}
 	}
 	if o.key == "" && o.relay != "" {
-		return 0, usagef("lewat relay butuh kunci SSH3: jalankan `ssh3 keygen` (atau `ssh3 login`); password dan kunci OpenSSH hanya di jalur SSH2")
+		return 0, usagef("going through a relay needs an SSH3 key: run `ssh3 keygen` (or `ssh3 login`); passwords and OpenSSH keys work only on the SSH2 path")
 	}
 	if o.password && o.key != "" {
-		return 0, usagef("--password tidak bisa digabung dengan kunci SSH35")
+		return 0, usagef("--password cannot be combined with an SSH35 key")
 	}
 	if o.routes == "" {
 		o.routes = o.pins + ".routes"
@@ -991,7 +991,7 @@ func runConnect(ctx context.Context, args []string, stdout, stderr io.Writer) (i
 		proto = negotiate.SSH2
 	case direct && o.key == "": // password atau kunci OpenSSH: jalur SSH2
 		if o.force35 {
-			return 0, usagef("SSH3.5 butuh kunci SSH35 (-i)")
+			return 0, usagef("SSH3.5 needs an SSH35 key (-i)")
 		}
 		if e, ok := pins.Get(target); ok && e.Proto == "ssh35" && !o.fallback {
 			return 0, negotiate.ErrDowngradeRefused
@@ -1004,7 +1004,7 @@ func runConnect(ctx context.Context, args []string, stdout, stderr io.Writer) (i
 			return 0, err
 		}
 		proto = r.Proto
-		logf("negosiasi: %s (%s, %d ms)", r.Proto, r.Reason, r.Waited.Milliseconds())
+		logf("negotiation: %s (%s, %d ms)", r.Proto, r.Reason, r.Waited.Milliseconds())
 	}
 	if proto == negotiate.SSH2 {
 		if e, ok := pins.Get(target); ok && e.Proto == "ssh35" && !o.force2 && !o.fallback {
@@ -1013,7 +1013,7 @@ func runConnect(ctx context.Context, args []string, stdout, stderr io.Writer) (i
 		return connectSSH2(ctx, o, p, user, target, command, stdout, stderr, logf)
 	}
 	if o.key == "" {
-		return 0, usagef("jalur SSH3.5 butuh -i KEY")
+		return 0, usagef("the SSH3.5 path needs -i KEY")
 	}
 	return connectSSH35(cx, ctx, o, p, pins, target, command, stdout, stderr, logf)
 }
@@ -1067,9 +1067,9 @@ func connectSSH2(ctx context.Context, o connectOpts, p agility.Profile, user, ta
 	defer c.Close()
 	defer context.AfterFunc(ctx, func() { _ = c.Close() })() // Ctrl-C atau batas waktu `run`
 	for _, w := range c.Suite.Warnings {
-		fmt.Fprintln(stderr, "ssh3: PERINGATAN:", w)
+		fmt.Fprintln(stderr, "ssh3: WARNING:", w)
 	}
-	logf("protocol=ssh2 kex=%s pqc-kex=%s host-key=klasik pqc-identity=tidak", c.Suite.KEX, yesNo(c.Suite.PQKEX))
+	logf("protocol=ssh2 kex=%s pqc-kex=%s host-key=classic pqc-identity=no", c.Suite.KEX, yesNo(c.Suite.PQKEX))
 	s, err := c.NewSession()
 	if err != nil {
 		return 0, err
@@ -1126,12 +1126,12 @@ func connectSSH2(ctx context.Context, o connectOpts, p agility.Profile, user, ta
 
 func yesNo(b bool) string {
 	if b {
-		return "ya"
+		return "yes"
 	}
-	return "tidak"
+	return "no"
 }
 
-var errInterrupted = errors.New("dihentikan pengguna")
+var errInterrupted = errors.New("stopped by the user")
 
 // interruptReader menghentikan sesi bila Ctrl-C diketik selagi koneksi terputus.
 type interruptReader struct {
@@ -1172,7 +1172,7 @@ func connectSSH35(cx, ctx context.Context, o connectOpts, p agility.Profile, pin
 	byRelay := !strings.Contains(target, ":") // Device ID atau nama node
 	if byRelay {
 		if o.relay == "" {
-			return 0, usagef("target Device ID atau nama node butuh --relay")
+			return 0, usagef("a Device ID or node name target needs --relay")
 		}
 		addr = target + ":22"
 		if control.IsDeviceID(target) {
@@ -1182,7 +1182,7 @@ func connectSSH35(cx, ctx context.Context, o connectOpts, p agility.Profile, pin
 	pin, pinned := pins.Get(pinKey)
 	pinned = pinned && pin.Proto == "ssh35"
 	if pinned && want != "" && pin.DeviceID != want {
-		return 0, core.Errorf(core.CodeAuthFailed, "--host-id berbeda dengan pin untuk %s", target)
+		return 0, core.Errorf(core.CodeAuthFailed, "--host-id differs from the pin for %s", target)
 	}
 	if want == "" && pinned {
 		want = pin.DeviceID
@@ -1223,7 +1223,7 @@ func connectSSH35(cx, ctx context.Context, o connectOpts, p agility.Profile, pin
 		}
 	case o.relay != "": // Router (FR-603): langsung dulu, relay bila gagal.
 		if want == "" {
-			return 0, usagef("memakai --relay bersama alamat langsung butuh --host-id")
+			return 0, usagef("using --relay with a direct address needs --host-id")
 		}
 		var why string
 		path, why, err = router.Open(o.routes).Choose(cx, router.NetworkID(target), target,
@@ -1242,11 +1242,11 @@ func connectSSH35(cx, ctx context.Context, o connectOpts, p agility.Profile, pin
 	var lost atomic.Bool
 	cfg.OnDisconnect = func() {
 		lost.Store(true)
-		fmt.Fprint(stderr, "\r\nssh3: koneksi terputus; mencoba menyambung ulang (Ctrl-C untuk berhenti)\r\n")
+		fmt.Fprint(stderr, "\r\nssh3: connection lost; trying to reconnect (Ctrl-C to stop)\r\n")
 	}
 	cfg.OnResume = func() {
 		lost.Store(false)
-		logf("sesi dipulihkan (resume)")
+		logf("session resumed")
 	}
 	if path == router.Relay {
 		cfg.Redial = dialRelays
@@ -1261,9 +1261,9 @@ func connectSSH35(cx, ctx context.Context, o connectOpts, p agility.Profile, pin
 		case want == "" && (o.acceptNew || confirmHost(pinKey, "SSH3", seen)):
 			return nil
 		case want == "":
-			return core.Errorf(core.CodeAuthFailed, "server belum dikenal (ID %s); verifikasi lalu pakai --host-id", seen)
+			return core.Errorf(core.CodeAuthFailed, "unknown server (ID %s); verify it, then use --host-id", seen)
 		}
-		return core.Errorf(core.CodeAuthFailed, "KUNCI SERVER BERBEDA: diharapkan %s, didapat %s", want, seen)
+		return core.Errorf(core.CodeAuthFailed, "SERVER KEY DIFFERS: expected %s, got %s", want, seen)
 	}
 	s, err := eng.Dial(cx, addr, cfg)
 	if err != nil {

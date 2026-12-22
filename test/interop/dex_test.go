@@ -193,13 +193,13 @@ staticPasswords:
 	}
 	caKey, node := keygen("ca"), keygen("node")
 	caTLS := filepath.Join(dir, "ca-tls.pem")
-	caOut := daemon(t, "kunci publik CA:", bin, "ca", "--key", caKey, "--issuer", issuer, "--client-id", "ssh35-cli",
+	caOut := daemon(t, "CA public key:", bin, "ca", "--key", caKey, "--issuer", issuer, "--client-id", "ssh35-cli",
 		"--allow-email", "adi@example.test", "--listen", "127.0.0.1:0", "--cert-out", caTLS)
-	caURL := after(caOut.String(), "CA mendengar di ")
+	caURL := after(caOut.String(), "CA listening on ")
 	srv := daemon(t, "Device ID:", bin, "server", "--listen", "127.0.0.1:0", "--host-key", node, "--trusted-ca", caKey+".pub")
-	addr, nodeID := after(srv.String(), "SSH3.5 mendengar di udp/"), after(srv.String(), "Device ID: ")
+	addr, nodeID := after(srv.String(), "SSH3.5 listening on udp/"), after(srv.String(), "Device ID: ")
 
-	urlRe := regexp.MustCompile(`(?m)^(?:atau buka langsung: )?(http://127\.0\.0\.1:\d+/dex/\S*(?:user_code=|auth\?)\S*)\r?\n`)
+	urlRe := regexp.MustCompile(`(?m)^(?:or open directly: )?(http://127\.0\.0\.1:\d+/dex/\S*(?:user_code=|auth\?)\S*)\r?\n`)
 	for _, flow := range []string{"device", "pkce"} {
 		key := filepath.Join(dir, flow, "id")
 		cmd := exec.Command(bin, "login", "--issuer", issuer, "--client-id", "ssh35-cli", "--ca-url", caURL, "--ca-cert", caTLS,
@@ -229,7 +229,7 @@ staticPasswords:
 			cmd.Process.Kill()
 			t.Fatalf("%s: timeout: %s", flow, out.String())
 		}
-		if cmd.ProcessState.ExitCode() != 0 || !strings.Contains(out.String(), "login sebagai adi@example.test") {
+		if cmd.ProcessState.ExitCode() != 0 || !strings.Contains(out.String(), "logged in as adi@example.test") {
 			t.Fatalf("%s: %s", flow, out.String())
 		}
 		got, err := exec.Command(bin, "connect", "-i", key, "--pins", filepath.Join(dir, flow+".json"), "--host-id", nodeID, addr, "echo", "dex-"+flow).CombinedOutput()

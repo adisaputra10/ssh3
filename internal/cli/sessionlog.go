@@ -37,7 +37,7 @@ func relayTrace(send func(control.LogRecord)) func(service.Principal, service.Re
 			rec := base
 			rec.Time, rec.Event, rec.Detail = time.Now(), event, detail
 			if len(rec.Detail) > maxLine {
-				rec.Detail = rec.Detail[:maxLine] + " …(dipotong)"
+				rec.Detail = rec.Detail[:maxLine] + " …(truncated)"
 			}
 			send(rec)
 		}
@@ -241,7 +241,7 @@ func (l *sessionLog) Write(node, hostname string, r control.LogRecord) {
 	now := l.now().UTC()
 	f, err := l.file(node, now.Format(time.DateOnly))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ssh3: catatan sesi:", err)
+		fmt.Fprintln(os.Stderr, "ssh3: session log:", err)
 		return
 	}
 	word := func(s string) string { return strings.ReplaceAll(field(s), " ", "_") }

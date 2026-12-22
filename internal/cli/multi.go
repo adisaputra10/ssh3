@@ -17,15 +17,15 @@ import (
 
 func runMulti(ctx context.Context, args []string, stdout, stderr io.Writer) (int, error) {
 	fs := flags("run", stderr)
-	parallel := fs.Int("j", 10, "jumlah node yang dikerjakan bersamaan")
-	timeout := fs.Duration("t", 60*time.Second, "batas waktu per node (0 = tanpa batas)")
-	user := fs.String("l", "", "user untuk node yang ditulis tanpa user@")
+	parallel := fs.Int("j", 10, "number of nodes handled at the same time")
+	timeout := fs.Duration("t", 60*time.Second, "per-node timeout (0 = no limit)")
+	user := fs.String("l", "", "user for nodes written without user@")
 	// Diteruskan ke connect.
-	key := fs.String("i", "", "kunci identitas")
+	key := fs.String("i", "", "identity key")
 	relay := fs.String("relay", "", "relay host:port")
-	ca := fs.String("relay-ca", "", "sertifikat relay (PEM)")
-	pins := fs.String("pins", defaultPins(), "berkas pin")
-	acceptNew := fs.Bool("accept-new", false, "percayai node yang belum dikenal dan simpan pin-nya")
+	ca := fs.String("relay-ca", "", "relay certificate (PEM)")
+	pins := fs.String("pins", defaultPins(), "pin file")
+	acceptNew := fs.Bool("accept-new", false, "trust an unknown node and store its pin")
 	if err := parse(fs, args); err != nil {
 		return 0, err
 	}
@@ -34,7 +34,7 @@ func runMulti(ctx context.Context, args []string, stdout, stderr io.Writer) (int
 		rest = slices.Delete(rest, 1, 2)
 	}
 	if len(rest) < 2 || *parallel < 1 {
-		return 0, usagef("run [-j N] [-t DURASI] [-l USER] [--accept-new] NODE1,NODE2|all|web* PERINTAH...")
+		return 0, usagef("run [-j N] [-t DURATION] [-l USER] [--accept-new] NODE1,NODE2|all|web* COMMAND...")
 	}
 	command := strings.Join(rest[1:], " ")
 
@@ -90,11 +90,11 @@ func runMulti(ctx context.Context, args []string, stdout, stderr io.Writer) (int
 			prefixLines(stderr, label, errb.String())
 			switch {
 			case cx.Err() == context.DeadlineExceeded:
-				fmt.Fprintf(stderr, "%sGAGAL: melewati batas waktu %s\n", label, *timeout)
+				fmt.Fprintf(stderr, "%sFAILED: timed out after %s\n", label, *timeout)
 			case err != nil:
-				fmt.Fprintf(stderr, "%sGAGAL: %v\n", label, err)
+				fmt.Fprintf(stderr, "%sFAILED: %v\n", label, err)
 			case exit != 0:
-				fmt.Fprintf(stderr, "%sGAGAL: exit %d\n", label, exit)
+				fmt.Fprintf(stderr, "%sFAILED: exit %d\n", label, exit)
 			default:
 				return
 			}
@@ -103,7 +103,7 @@ func runMulti(ctx context.Context, args []string, stdout, stderr io.Writer) (int
 	}
 	wg.Wait()
 	slices.Sort(failed)
-	fmt.Fprintf(stderr, "ssh3: %d node, %d berhasil, %d gagal", len(targets), len(targets)-len(failed), len(failed))
+	fmt.Fprintf(stderr, "ssh3: %d nodes, %d succeeded, %d failed", len(targets), len(targets)-len(failed), len(failed))
 	if len(failed) > 0 {
 		fmt.Fprintf(stderr, " (%s)", strings.Join(failed, ", "))
 	}
@@ -159,7 +159,7 @@ func expandTargets(spec, user string, nodes func() ([]string, error)) ([]string,
 		for _, n := range known {
 			match, err := path.Match(pattern, n)
 			if err != nil {
-				return nil, usagef("pola node tidak valid: %q", host)
+				return nil, usagef("invalid node pattern: %q", host)
 			}
 			if match {
 				add(u, n)
@@ -167,11 +167,11 @@ func expandTargets(spec, user string, nodes func() ([]string, error)) ([]string,
 			}
 		}
 		if !found {
-			return nil, usagef("tidak ada node di relay yang cocok dengan %q", host)
+			return nil, usagef("no node on the relay matches %q", host)
 		}
 	}
 	if len(out) == 0 {
-		return nil, usagef("daftar node kosong")
+		return nil, usagef("empty node list")
 	}
 	return out, nil
 }
@@ -201,7 +201,7 @@ func relayNodeNames(ctx context.Context, key, relay, ca, pins string) ([]string,
 		}
 	}
 	if relay == "" || len(keys) == 0 {
-		return nil, usagef("all dan pola nama butuh relay (client.yaml atau --relay) dan kunci (`ssh3 keygen`)")
+		return nil, usagef("all and name patterns need a relay (client.yaml or --relay) and a key (`ssh3 keygen`)")
 	}
 	tc, err := relayTLS(ca)
 	if err != nil {

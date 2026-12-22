@@ -192,8 +192,7 @@ agent:
   unchanged and need no token. A relay without a token behaves as before.
 - The token is not sent as is: the agent sends an HMAC over the TLS connection secret, so a fake relay never learns the
   token and the proof cannot be replayed on another connection. Still protect the token like a password; `agents` still applies.
-- An agent with no token or a wrong token logs `relay menolak: token salah atau belum diisi` ("relay refused: wrong or
-  missing token") and retries.
+- An agent with no token or a wrong token logs `relay refused: wrong or missing token (relay-token)` and retries.
 - Rotation: add the new token to the relay's `token-file` (two lines), change it on every agent, then remove the old token.
   The relay reads the file at start, so restart the relay after changing it.
 
@@ -236,16 +235,15 @@ node is treated as a typo and the command is not run.
 | `--accept-new` | off | trust an unknown node and store its pin |
 | `-i`, `--relay`, `--relay-ca`, `--pins` | from config | same as `ssh3 NODE` |
 
-**Example output** (the program's messages are currently in Indonesian: `GAGAL` = failed, `berhasil` = succeeded,
-`gagal` = failed):
+**Example output:**
 
 ```
 $ ssh3 run -l root 'web*' systemctl is-active nginx
 web1 | active
 web2 | active
 web3 | inactive
-web3 | GAGAL: exit 3
-ssh3: 3 node, 2 berhasil, 1 gagal (web3)
+web3 | FAILED: exit 3
+ssh3: 3 nodes, 2 succeeded, 1 failed (web3)
 ```
 
 - Every line is labeled with its node, and one node's output block is never mixed with another's (the order between nodes
@@ -322,6 +320,128 @@ sequenceDiagram
 
 The components, handshake flow, session resume, SSO, and session log are covered in full in
 [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md).
+
+## Agile cryptography
+
+ssh3 does not hard-code its algorithms. A registry ([`internal/crypto/agility`](internal/crypto/agility/agility.go)) takes
+a **profile** (what you allow) plus the **capabilities of the peer** (what it offers) and resolves them to one **suite**:
+the key exchange, the identity algorithm, and any warning or fallback reason. When no suite satisfies the profile, the
+connection is refused with the reason instead of silently using something weaker.
+
+Choose a profile with `--profile` (on `ssh3 connect`, `ssh3 server`, `ssh3 agent`) or `profile:` in the daemon config.
+The default is `pq-hybrid`.
+
+| Profile | Key exchange | Identity (SSH3.5) | If the peer has no post-quantum KEX | RSA |
+|---|---|---|---|---|
+| `pq-strict` | post-quantum only | composite only | **refused** (SSH3.5 and SSH2) | >= 3072 bits |
+| `pq-hybrid` (default) | post-quantum preferred | composite only | SSH3.5: **refused**. SSH2: classical fallback **with a warning** | >= 3072 bits |
+| `compat` | post-quantum preferred | composite, then Ed25519 / RSA | classical fallback with a warning | 2048 to 3071 accepted with a warning |
+| `compat-rsa` | post-quantum preferred | RSA-based first, then the rest | classical fallback with a warning | 2048 to 3071 accepted with a warning |
+
+What each layer uses:
+
+| Layer | SSH3.5 | SSH2 |
+|---|---|---|
+| Key exchange | TLS 1.3 `X25519MLKEM768` (hybrid X25519 + ML-KEM-768); classical `X25519` only in `compat` profiles | `mlkem768x25519-sha256` first; `curve25519-sha256` as the fallback the profile allows |
+| Identity | composite `mldsa65-ed25519` (default), `mldsa65-rsa3072`, `mldsa44-ed25519`; `ed25519` and RSA only in `compat` profiles | `ed25519`, `rsa-sha2` (SSH2 has no post-quantum host key, so `pq-strict` enforces the post-quantum KEX only) |
+| Cipher | AES-GCM or ChaCha20-Poly1305 (TLS 1.3; Go picks by hardware AES support) | the resource profile orders them: AES-256-GCM first when the CPU has AES acceleration, otherwise ChaCha20-Poly1305 |
+
+A composite signature must be valid under **both** of its algorithms, so breaking one of them is not enough to forge an identity.
+
+Always refused, in every profile: `ssh-rsa` (SHA-1), `ssh-dss`, `diffie-hellman-group1-sha1`,
+`diffie-hellman-group14-sha1`, all CBC ciphers, and RSA keys under 2048 bits.
+
+```mermaid
+flowchart TD
+    P["Profile (what you allow)"] --> R["Registry.Resolve"]
+    C["Peer capabilities<br/>protocol, KEX list, identities, RSA size"] --> R
+    R --> K{"Peer offers the<br/>post-quantum KEX?"}
+    K -- "yes" --> KPQ["Use the hybrid KEX<br/>(X25519MLKEM768 or mlkem768x25519-sha256)"]
+    K -- "no" --> F{"Profile allows<br/>a classical fallback?"}
+    F -- "pq-strict, or pq-hybrid on SSH3.5" --> REF["Refuse:<br/>profile not satisfied by the peer"]
+    F -- "pq-hybrid on SSH2, compat, compat-rsa" --> KC["Use the classical KEX<br/>+ warning: harvest-now-decrypt-later"]
+    KPQ --> I["Pick the first identity both sides support,<br/>in the profile's preference order"]
+    KC --> I
+    I --> RSA{"RSA identity?"}
+    RSA -- "under 2048 bits" --> REF
+    RSA -- "2048 to 3071" --> W{"compat or compat-rsa?"}
+    W -- "yes" --> OK["Suite: KEX + identity + warnings"]
+    W -- "no" --> REF
+    RSA -- "3072 or more, or not RSA" --> OK
+```
+
+Check what was really used with `ssh3 -v user@host` (protocol, path, and algorithms) and `ssh3 version [host]` (proof of the
+post-quantum handshake from real operations).
+
+## Adaptive handshake: SSH3.5 and SSH2
+
+`ssh3 USER@HOST` never asks you which protocol to use. It probes the server and picks the best one that works, and it
+refuses to downgrade a server that was SSH3.5 before unless you say so.
+
+```mermaid
+flowchart TD
+    A["ssh3 [USER@]HOST"] --> B{"Forced with -2 or -3?"}
+    B -- "-2" --> S2["SSH2"]
+    B -- "-3" --> S35s["SSH3.5 only: fails if the server does not answer"]
+    B -- "no" --> C{"SSH3 identity present<br/>and no password given?"}
+    C -- "no (password or OpenSSH key)" --> S2
+    C -- "yes" --> D["Probe UDP 22:<br/>QUIC + TLS 1.3 post-quantum handshake"]
+    D -- "answers" --> E{"Host already pinned?"}
+    E -- "new host" --> F["Ask you to confirm the Device ID,<br/>pin it in pins.json"]
+    E -- "pinned" --> G{"Device ID matches the pin?"}
+    G -- "different" --> X["Refuse: host key changed"]
+    G -- "same" --> OK["SSH3.5 session"]
+    F --> OK
+    D -- "silent" --> H{"Host was SSH3.5 before?"}
+    H -- "no" --> S2
+    H -- "yes" --> W["Print a warning, then SSH2<br/>(a downgrade is never silent)"]
+    W --> S2
+    S2 --> K["SSH2 handshake:<br/>mlkem768x25519-sha256 first, then your key or password"]
+```
+
+When both transports are possible (for example an OpenSSH key to a direct address), the client **races** them: the QUIC
+probe starts at once and the TCP probe starts 600 ms later, and the first one that completes its transport handshake wins.
+A host that is pinned as SSH3.5 skips the race: only SSH3.5 is tried, and if it fails the connection is refused with
+"downgrade refused" (remove the pin, or connect with `-2`, if the downgrade is intended).
+
+The two handshakes side by side. Both end with the suite chosen by the agility registry:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant K as Client
+    participant S as Server (UDP 22 and TCP 22)
+
+    rect rgb(30, 90, 60)
+    Note over K,S: SSH3.5 path (UDP 22)
+    K->>S: QUIC + TLS 1.3, X25519MLKEM768
+    K->>S: HTTP/3 CONNECT :protocol=ssh35<br/>Ssh35-Id, Ssh35-Pop = signature(TLS exporter)
+    S->>S: check Pop and authorized_keys or CA certificate
+    S-->>K: 200 + Ssh35-Host-Id, Ssh35-Host-Sig
+    K->>K: match the server Device ID with the pin
+    Note over K,S: identity: composite ML-DSA-65 + Ed25519
+    end
+
+    rect rgb(30, 70, 130)
+    Note over K,S: SSH2 path (TCP 22)
+    K->>S: SSH banner, KEXINIT offering mlkem768x25519-sha256 first
+    alt the server supports the post-quantum KEX
+        S-->>K: KEXINIT, mlkem768x25519-sha256 chosen
+    else the server is older and the profile allows it
+        S-->>K: curve25519-sha256 chosen, the client prints a warning
+    end
+    K->>S: host key check against known_hosts, then user auth (key or password)
+    end
+```
+
+Why this design:
+
+- **Compatibility first, security without surprises.** A server that only speaks SSH2 (any `sshd`) still works, and a
+  server that speaks SSH3.5 is never quietly downgraded.
+- **The profile is the policy.** The same registry decides for both protocols, so one flag controls how strict the
+  client, server, and agent are.
+- **Every fallback is visible.** A classical KEX, a weak RSA key, or a downgrade always produces a warning or an error that
+  names the reason.
 
 ## Testing and benchmarks
 

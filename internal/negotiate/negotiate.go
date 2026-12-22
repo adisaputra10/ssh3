@@ -27,7 +27,7 @@ const (
 )
 
 // ErrDowngradeRefused berarti peer pernah SSH3.5 dan jalur QUIC kini gagal.
-var ErrDowngradeRefused = errors.New("negotiate: peer pernah SSH3.5; penurunan ke SSH2 ditolak (hapus pin secara eksplisit bila memang disengaja)")
+var ErrDowngradeRefused = errors.New("negotiate: the peer was SSH3.5 before; a downgrade to SSH2 is refused (remove the pin explicitly if that is intended)")
 
 // Probe memeriksa satu transport sampai tahap sebelum autentikasi.
 type Probe func(ctx context.Context) error
@@ -61,12 +61,12 @@ func Choose(ctx context.Context, o Options) (Result, error) {
 	}
 	switch o.Force {
 	case SSH2:
-		return done(SSH2, "dipaksa pengguna")
+		return done(SSH2, "forced by the user")
 	case SSH35:
 		if err := o.QUIC(ctx); err != nil {
-			return Result{}, fmt.Errorf("negotiate: ssh35 dipaksa tetapi gagal: %w", err)
+			return Result{}, fmt.Errorf("negotiate: ssh35 was forced but failed: %w", err)
 		}
-		return done(SSH35, "dipaksa pengguna")
+		return done(SSH35, "forced by the user")
 	}
 	pinned := false
 	if o.Pins != nil {
@@ -108,9 +108,9 @@ func Choose(ctx context.Context, o Options) (Result, error) {
 		case r := <-ch:
 			pending--
 			if r.err == nil {
-				why := "QUIC menang lomba"
+				why := "QUIC won the race"
 				if r.p == SSH2 {
-					why = "TCP menang lomba (QUIC lambat atau diblokir)"
+					why = "TCP won the race (QUIC slow or blocked)"
 				}
 				return done(r.p, why)
 			}

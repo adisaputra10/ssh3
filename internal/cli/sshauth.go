@@ -38,7 +38,7 @@ func readSecret(prompt string) (string, error) {
 	}
 	fd := int(os.Stdin.Fd())
 	if !term.IsTerminal(fd) || Stdin != io.Reader(os.Stdin) {
-		return "", errors.New("butuh terminal untuk mengetik password (atau set SSH35_ASKPASS)")
+		return "", errors.New("a terminal is needed to type the password (or set SSH35_ASKPASS)")
 	}
 	fmt.Fprint(os.Stderr, prompt)
 	b, err := term.ReadPassword(fd)
@@ -64,7 +64,7 @@ func loadSSHSigner(path string, profile agility.Profile) (ssh.Signer, error) {
 	s, err := ssh.ParsePrivateKey(b)
 	var missing *ssh.PassphraseMissingError
 	if errors.As(err, &missing) {
-		pw, perr := readSecret("Passphrase untuk " + path + ": ")
+		pw, perr := readSecret("Passphrase for " + path + ": ")
 		if perr != nil {
 			return nil, perr
 		}
@@ -77,10 +77,10 @@ func loadSSHSigner(path string, profile agility.Profile) (ssh.Signer, error) {
 		if pk, ok := ck.CryptoPublicKey().(*rsa.PublicKey); ok {
 			w, err := agility.CheckRSA(profile, pk.N.BitLen())
 			if err != nil {
-				return nil, fmt.Errorf("%s: %w (pakai --profile compat bila server lama mengharuskannya)", path, err)
+				return nil, fmt.Errorf("%s: %w (use --profile compat if an old server requires it)", path, err)
 			}
 			if w != "" {
-				fmt.Fprintln(os.Stderr, "ssh3: PERINGATAN:", w)
+				fmt.Fprintln(os.Stderr, "ssh3: WARNING:", w)
 			}
 		}
 	}
@@ -107,7 +107,7 @@ func sshAuthMethods(o connectOpts, profile agility.Profile, user, target string)
 					}
 					s, err := loadSSHSigner(p, profile)
 					if err != nil {
-						fmt.Fprintln(os.Stderr, "ssh3: kunci dilewati:", err)
+						fmt.Fprintln(os.Stderr, "ssh3: key skipped:", err)
 						continue
 					}
 					out = append(out, s)
@@ -122,7 +122,7 @@ func sshAuthMethods(o connectOpts, profile agility.Profile, user, target string)
 			ans := make([]string, len(questions))
 			for i := range questions {
 				if i < len(echos) && echos[i] {
-					return nil, errors.New("pertanyaan keyboard-interactive non-rahasia belum didukung")
+					return nil, errors.New("non-secret keyboard-interactive prompts are not supported yet")
 				}
 				v, err := ask()
 				if err != nil {
@@ -178,10 +178,10 @@ func hostKeys(path, addr string, acceptNew bool) (cb ssh.HostKeyCallback, algs [
 		}
 		fp := ssh.FingerprintSHA256(key)
 		if len(ke.Want) > 0 {
-			return fmt.Errorf("KUNCI HOST %s BERUBAH (%s); kemungkinan serangan. Periksa %s", host, fp, path)
+			return fmt.Errorf("HOST KEY FOR %s CHANGED (%s); possible attack. Check %s", host, fp, path)
 		}
 		if !acceptNew && !confirmHost(host, key.Type(), fp) {
-			return fmt.Errorf("host %s belum dikenal (%s %s); verifikasi lalu pakai --accept-new", host, key.Type(), fp)
+			return fmt.Errorf("host %s is not known yet (%s %s); verify it, then use --accept-new", host, key.Type(), fp)
 		}
 		f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
 		if err != nil {
@@ -200,7 +200,7 @@ func confirmHost(host, keyType, fingerprint string) bool {
 	if Stdin != io.Reader(os.Stdin) || !term.IsTerminal(fd) {
 		return false
 	}
-	fmt.Fprintf(os.Stderr, "Host %s belum dikenal.\nSidik jari kunci %s: %s\nLanjutkan terhubung (yes/no)? ", host, keyType, fingerprint)
+	fmt.Fprintf(os.Stderr, "Host %s is not known yet.\nKey fingerprint %s: %s\nContinue connecting (yes/no)? ", host, keyType, fingerprint)
 	buf := make([]byte, 64)
 	n, _ := os.Stdin.Read(buf) // satu baris; jangan membaca lebih dari itu
 	return strings.EqualFold(strings.TrimSpace(string(buf[:n])), "yes")
@@ -234,10 +234,10 @@ func readPasswordFile(path string) (map[string][]byte, error) {
 		}
 		user, hash, ok := strings.Cut(line, ":")
 		if !ok {
-			return nil, fmt.Errorf("%s: baris harus user:hash-bcrypt", path)
+			return nil, fmt.Errorf("%s: lines must be user:bcrypt-hash", path)
 		}
 		if _, err := bcrypt.Cost([]byte(hash)); err != nil {
-			return nil, fmt.Errorf("%s: hash %s bukan bcrypt", path, user)
+			return nil, fmt.Errorf("%s: hash for %s is not bcrypt", path, user)
 		}
 		m[user] = []byte(hash)
 	}
@@ -246,7 +246,7 @@ func readPasswordFile(path string) (map[string][]byte, error) {
 
 // passwordAuth memverifikasi password; pengguna tak dikenal memakan waktu yang sama.
 func passwordAuth(users map[string][]byte) func(string, []byte) (service.Principal, error) {
-	dummy, _ := bcrypt.GenerateFromPassword([]byte("tidak-dipakai"), bcrypt.DefaultCost)
+	dummy, _ := bcrypt.GenerateFromPassword([]byte("not-used"), bcrypt.DefaultCost)
 	return func(user string, pw []byte) (service.Principal, error) {
 		hash, ok := users[user]
 		if !ok {
@@ -254,7 +254,7 @@ func passwordAuth(users map[string][]byte) func(string, []byte) (service.Princip
 		}
 		if err := bcrypt.CompareHashAndPassword(hash, pw); err != nil || !ok {
 			time.Sleep(time.Second) // perlambat tebakan
-			return service.Principal{}, errors.New("password salah")
+			return service.Principal{}, errors.New("wrong password")
 		}
 		return service.Principal{Name: user, Source: "password"}, nil
 	}
@@ -265,12 +265,12 @@ func runPasswd(args []string, stdout io.Writer) error {
 		return usagef("passwd FILE USER")
 	}
 	path, user := args[0], args[1]
-	pw, err := readSecret("Password baru untuk " + user + ": ")
+	pw, err := readSecret("New password for " + user + ": ")
 	if err != nil {
 		return err
 	}
 	if len(pw) < 10 {
-		return errors.New("password minimal 10 karakter")
+		return errors.New("the password must be at least 10 characters")
 	}
 	if os.Getenv("SSH35_ASKPASS") == "" {
 		again, err := readSecret("Ulangi: ")
@@ -278,7 +278,7 @@ func runPasswd(args []string, stdout io.Writer) error {
 			return err
 		}
 		if again != pw {
-			return errors.New("password tidak sama")
+			return errors.New("passwords do not match")
 		}
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.DefaultCost)
@@ -304,6 +304,6 @@ func runPasswd(args []string, stdout io.Writer) error {
 	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "password %s disimpan di %s\n", user, path)
+	fmt.Fprintf(stdout, "password for %s saved in %s\n", user, path)
 	return nil
 }

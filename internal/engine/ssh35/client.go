@@ -116,7 +116,7 @@ func (s *Session) ServerUser() string { s.mu.Lock(); defer s.mu.Unlock(); return
 // Dial membuat sesi baru.
 func Dial(ctx context.Context, addr string, cfg Config) (*Session, error) {
 	if cfg.HostCheck == nil || cfg.Key == nil {
-		return nil, errors.New("ssh35: Key dan HostCheck wajib")
+		return nil, errors.New("ssh35: Key and HostCheck are required")
 	}
 	if cfg.ReplayBuf == 0 {
 		cfg.ReplayBuf = 1 << 20
@@ -174,7 +174,7 @@ func (s *Session) connect(ctx context.Context, ticket string) error {
 	}
 	if !hc.Settings().EnableExtendedConnect {
 		_ = qc.CloseWithError(0, "no extended connect")
-		return errors.New("ssh35: server tanpa Extended CONNECT (bukan server SSH3.5)")
+		return errors.New("ssh35: server without Extended CONNECT (not an SSH3.5 server)")
 	}
 	exp, err := st.ExportKeyingMaterial(wire.ExporterAuth, nil, 32)
 	if err != nil {
@@ -220,7 +220,7 @@ func (s *Session) connect(ctx context.Context, ticket string) error {
 	hsig, err2 := base64.RawStdEncoding.DecodeString(resp.Header.Get(wire.HHostSig))
 	if err1 != nil || err2 != nil {
 		_ = qc.CloseWithError(0, "")
-		return core.Errorf(core.CodeAuthFailed, "balasan server tidak memuat identitas")
+		return core.Errorf(core.CodeAuthFailed, "the server reply carries no identity")
 	}
 	hpub, err := identity.ParsePublic(hidRaw)
 	if err != nil {
@@ -230,7 +230,7 @@ func (s *Session) connect(ctx context.Context, ticket string) error {
 	sid := resp.Header.Get(wire.HSessionID)
 	if err := hpub.Verify(identity.RoleServer, exp, lis.HostExtra(pubRaw, sid), hsig); err != nil {
 		_ = qc.CloseWithError(0, "")
-		return core.Errorf(core.CodeAuthFailed, "bukti identitas server tidak valid: %v", err)
+		return core.Errorf(core.CodeAuthFailed, "invalid server identity proof: %v", err)
 	}
 	if err := s.cfg.HostCheck(hpub); err != nil {
 		_ = qc.CloseWithError(0, "")
@@ -239,7 +239,7 @@ func (s *Session) connect(ctx context.Context, ticket string) error {
 	// Server lama mengabaikan header user dan akan memakai usernya sendiri (bisa root).
 	if s.cfg.User != "" && resp.Header.Get(wire.HUser) != s.cfg.User {
 		_ = qc.CloseWithError(0, "")
-		return core.Errorf(core.CodeAuthFailed, "server tidak mendukung pemilihan user; perbarui server")
+		return core.Errorf(core.CodeAuthFailed, "the server does not support user selection; update the server")
 	}
 	kex := []string{agility.KEXX25519TLS}
 	if st.CurveID == tls.X25519MLKEM768 {
@@ -365,7 +365,7 @@ func (s *Session) Resume(ctx context.Context) error {
 	old := s.conn
 	s.mu.Unlock()
 	if ticket == "" {
-		return errors.New("ssh35: belum ada tiket resume")
+		return errors.New("ssh35: no resume ticket yet")
 	}
 	if old != nil {
 		_ = old.CloseWithError(0, "resume")
@@ -525,7 +525,7 @@ func (c *Chan) attach(ctx context.Context) error {
 	// Kirim ulang input yang belum diterima server.
 	frames, _, gap := c.in.From(inRecv)
 	if gap > 0 {
-		return fmt.Errorf("ssh35: input hilang %d byte, resume tidak bisa dilanjutkan", gap)
+		return fmt.Errorf("ssh35: %d bytes of input lost, the resume cannot continue", gap)
 	}
 	for _, f := range frames {
 		if _, err := rs.Write(f); err != nil {

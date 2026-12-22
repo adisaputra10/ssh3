@@ -19,7 +19,7 @@ func startServer(t *testing.T, b bins, extra ...string) (addr string, out *syncB
 	t.Helper()
 	args := append([]string{"server", "--listen", "127.0.0.1:0", "--host-key", b.host, "--authorized-keys", b.auth}, extra...)
 	out = startDaemon(t, "Device ID:", b.bin, args...)
-	return field(out.String(), "SSH3.5 mendengar di udp/"), out
+	return field(out.String(), "SSH3.5 listening on udp/"), out
 }
 
 // addSSH2 menambahkan kunci OpenSSH ke authorized_keys dan mengembalikan path kunci privatnya.
@@ -39,7 +39,7 @@ func knownHostsFor(t *testing.T, b bins, addr, serverOut string) string {
 	t.Helper()
 	_, port, _ := strings.Cut(addr, ":")
 	kh := filepath.Join(b.dir, "kh-"+port)
-	os.WriteFile(kh, []byte("[127.0.0.1]:"+port+" "+field(serverOut, "kunci host SSH2: ")+"\n"), 0o600)
+	os.WriteFile(kh, []byte("[127.0.0.1]:"+port+" "+field(serverOut, "SSH2 host key: ")+"\n"), 0o600)
 	return kh
 }
 
@@ -49,13 +49,13 @@ func TestCriteria_PQC_ReportedByBinary(t *testing.T) {
 	addr, out := startServer(t, b, "--profile", "pq-strict")
 	pins := filepath.Join(b.dir, "pins.json")
 	_, e, c := sh(t, b.bin, "connect", "-v", "-i", b.user, "--profile", "pq-strict", "--pins", pins, "--host-id", b.hostID, addr, "echo", "x")
-	if c != 0 || !strings.Contains(e, "kex=X25519MLKEM768 pqc-kex=ya") || !strings.Contains(e, "server-identity=mldsa65-ed25519 pqc=ya client-identity=mldsa65-ed25519 pqc=ya") {
+	if c != 0 || !strings.Contains(e, "kex=X25519MLKEM768 pqc-kex=yes") || !strings.Contains(e, "server-identity=mldsa65-ed25519 pqc=yes client-identity=mldsa65-ed25519 pqc=yes") {
 		t.Fatalf("%d %s", c, e)
 	}
 	t.Log(strings.TrimSpace(e))
 	kh := knownHostsFor(t, b, addr, out.String())
 	_, e, c = sh(t, b.bin, "connect", "-v", "-2", "--ssh2-key", k, "--known-hosts", kh, "--pins", filepath.Join(b.dir, "p2"), "u@"+addr, "echo", "x")
-	if c != 0 || !strings.Contains(e, "kex=mlkem768x25519-sha256 pqc-kex=ya") {
+	if c != 0 || !strings.Contains(e, "kex=mlkem768x25519-sha256 pqc-kex=yes") {
 		t.Fatalf("%d %s", c, e)
 	}
 	t.Log(strings.TrimSpace(e))
@@ -99,21 +99,21 @@ func TestCriteria_Negotiation_AutoFallbackAndNoDowngrade(t *testing.T) {
 	}
 	// UDP tersedia → SSH3.5
 	o, e, c := run(addr, knownHostsFor(t, b, addr, out.String()), filepath.Join(b.dir, "a.json"))
-	if c != 0 || !strings.Contains(e, "negosiasi: ssh35") || !strings.Contains(o, "nego") {
+	if c != 0 || !strings.Contains(e, "negotiation: ssh35") || !strings.Contains(o, "nego") {
 		t.Fatalf("%d %q %s", c, o, e)
 	}
 	// UDP diblokir → SSH2
 	blocked := tcpOnly(t, addr)
 	kh := knownHostsFor(t, b, blocked, out.String())
 	o, e, c = run(blocked, kh, filepath.Join(b.dir, "b.json"))
-	if c != 0 || !strings.Contains(e, "negosiasi: ssh2") || !strings.Contains(o, "nego") {
+	if c != 0 || !strings.Contains(e, "negotiation: ssh2") || !strings.Contains(o, "nego") {
 		t.Fatalf("%d %q %s", c, o, e)
 	}
 	// peer yang pernah SSH3.5 lalu UDP-nya diblokir → ditolak, tidak turun diam-diam
 	pins := filepath.Join(b.dir, "c.json")
 	os.WriteFile(pins, []byte(`{"`+blocked+`":{"proto":"ssh35","device_id":"`+b.hostID+`"}}`), 0o600)
 	o, e, c = run(blocked, kh, pins)
-	if c == 0 || strings.Contains(o, "nego") || !strings.Contains(e, "penurunan ke SSH2 ditolak") {
+	if c == 0 || strings.Contains(o, "nego") || !strings.Contains(e, "a downgrade to SSH2 is refused") {
 		t.Fatalf("harus ditolak: %d %q %s", c, o, e)
 	}
 }
@@ -121,8 +121,8 @@ func TestCriteria_Negotiation_AutoFallbackAndNoDowngrade(t *testing.T) {
 func TestCriteria_Router_DirectThenRelayAndRemembers(t *testing.T) {
 	b := prepare(t)
 	cert := filepath.Join(b.dir, "relay.pem")
-	rout := startDaemon(t, "sertifikat:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--allow-any-agent")
-	raddr := field(rout.String(), "relay mendengar di udp/")
+	rout := startDaemon(t, "certificate:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--allow-any-agent")
+	raddr := field(rout.String(), "relay listening on udp/")
 	startDaemon(t, "Device ID:", b.bin, "agent", "--relay", raddr, "--relay-ca", cert, "--host-key", b.host, "--authorized-keys", b.auth)
 	direct, _ := startServer(t, b)
 	pins := filepath.Join(b.dir, "pins.json")
@@ -134,10 +134,10 @@ func TestCriteria_Router_DirectThenRelayAndRemembers(t *testing.T) {
 		t.Fatalf("%d %s", c, e)
 	}
 	dead := "127.0.0.1:9" // tidak ada yang mendengar
-	if e, c := run(dead); c != 0 || !strings.Contains(e, "router: relay (jalur langsung gagal)") {
+	if e, c := run(dead); c != 0 || !strings.Contains(e, "router: relay (direct path failed)") {
 		t.Fatalf("%d %s", c, e)
 	}
-	if e, c := run(dead); c != 0 || !strings.Contains(e, "tercatat gagal") {
+	if e, c := run(dead); c != 0 || !strings.Contains(e, "recorded as failing") {
 		t.Fatalf("router harus mengingat: %d %s", c, e)
 	}
 }
@@ -230,7 +230,7 @@ func TestCriteria_SessionRecovery_NetworkOutage(t *testing.T) {
 		t.Fatalf("timeout; %d baris\n%s", replies(), errb.String())
 	}
 	t.Logf("balasan ping: %d sebelum putus, %d selama putus, %d total (diharapkan %d)", before, during, replies(), n)
-	if !strings.Contains(errb.String(), "sesi dipulihkan") {
+	if !strings.Contains(errb.String(), "session resumed") {
 		t.Fatalf("tidak ada resume: %s", errb.String())
 	}
 	if replies() != n {

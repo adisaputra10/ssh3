@@ -26,7 +26,7 @@ func ParseProfile(s string) (Profile, error) {
 	case PQStrict, PQHybrid, Compat, CompatRSA:
 		return p, nil
 	}
-	return "", fmt.Errorf("agility: profil tidak dikenal %q", s)
+	return "", fmt.Errorf("agility: unknown profile %q", s)
 }
 
 // Protocol adalah jalur protokol.
@@ -84,9 +84,9 @@ type Suite struct {
 
 // Kesalahan terstruktur.
 var (
-	ErrProfileRejected = errors.New(identityPrefix + "profil tidak terpenuhi peer")
-	ErrForbiddenAlg    = errors.New(identityPrefix + "algoritma dilarang kebijakan")
-	ErrWeakRSA         = errors.New(identityPrefix + "kunci RSA terlalu pendek untuk profil")
+	ErrProfileRejected = errors.New(identityPrefix + "profile not satisfied by the peer")
+	ErrForbiddenAlg    = errors.New(identityPrefix + "algorithm forbidden by policy")
+	ErrWeakRSA         = errors.New(identityPrefix + "RSA key too short for the profile")
 )
 
 // Registry menerjemahkan profil + kemampuan peer menjadi suite.
@@ -116,19 +116,19 @@ func resolveKEX(p Profile, peer PeerCaps, s *Suite) error {
 	// Peer tanpa PQ.
 	switch p {
 	case PQStrict:
-		return fmt.Errorf("%w: pq-strict menolak KEX klasik (peer menawarkan %s)", ErrProfileRejected, strings.Join(peer.KEX, ","))
+		return fmt.Errorf("%w: pq-strict refuses a classical KEX (the peer offered %s)", ErrProfileRejected, strings.Join(peer.KEX, ","))
 	case PQHybrid:
 		if peer.Protocol == SSH35 {
-			return fmt.Errorf("%w: pq-hybrid mewajibkan %s di SSH3.5", ErrProfileRejected, pq)
+			return fmt.Errorf("%w: pq-hybrid requires %s on SSH3.5", ErrProfileRejected, pq)
 		}
 	}
 	// compat, compat-rsa (SSH3.5/SSH2) dan pq-hybrid (hanya SSH2): fallback klasik eksplisit (FR-208).
 	if !slices.Contains(peer.KEX, classic) {
-		return fmt.Errorf("%w: tidak ada KEX yang sama", ErrProfileRejected)
+		return fmt.Errorf("%w: no KEX in common", ErrProfileRejected)
 	}
 	s.KEX = classic
 	s.FallbackReason = FallbackNoPQ
-	s.Warnings = append(s.Warnings, "peer tanpa KEX post-quantum: memakai "+classic+" (rentan 'simpan sekarang, buka nanti')")
+	s.Warnings = append(s.Warnings, "peer has no post-quantum KEX: using "+classic+" (vulnerable to harvest-now-decrypt-later)")
 	return nil
 }
 
@@ -152,7 +152,7 @@ func resolveIdentity(p Profile, peer PeerCaps, s *Suite) error {
 		s.Identity = id
 		return nil
 	}
-	return fmt.Errorf("%w: tidak ada identitas yang diizinkan profil %s", ErrProfileRejected, p)
+	return fmt.Errorf("%w: no identity allowed by profile %s", ErrProfileRejected, p)
 }
 
 // preference mengembalikan identitas yang diizinkan profil, urut dari terkuat.
@@ -182,12 +182,12 @@ func preference(p Profile, proto Protocol) []IdentityAlg {
 func CheckRSA(p Profile, bits int) (warning string, err error) {
 	switch {
 	case bits < 2048:
-		return "", fmt.Errorf("%w: RSA %d bit < 2048 selalu ditolak", ErrWeakRSA, bits)
+		return "", fmt.Errorf("%w: RSA %d bits < 2048 is always refused", ErrWeakRSA, bits)
 	case bits < 3072:
 		if p == Compat || p == CompatRSA {
-			return fmt.Sprintf("RSA %d bit di bawah 3072 diterima hanya di profil %s", bits, p), nil
+			return fmt.Sprintf("RSA %d bits below 3072 is accepted only in profile %s", bits, p), nil
 		}
-		return "", fmt.Errorf("%w: RSA %d bit ditolak di profil %s (butuh >= 3072)", ErrWeakRSA, bits, p)
+		return "", fmt.Errorf("%w: RSA %d bits refused in profile %s (needs >= 3072)", ErrWeakRSA, bits, p)
 	}
 	return "", nil
 }

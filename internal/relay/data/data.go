@@ -79,7 +79,7 @@ func (h *Hub) closeAll() {
 }
 
 // ErrMTU berarti datagram tidak muat di jalur ke agent.
-var ErrMTU = errors.New("relay: paket tidak muat di datagram jalur agent")
+var ErrMTU = errors.New("relay: packet does not fit in the agent path datagram")
 
 // NewFlow membuat satu flow: mengembalikan soket terhubung untuk Proxy MASQUE dan fungsi tutup.
 func (h *Hub) NewFlow() (*net.UDPConn, func(), error) {
@@ -223,7 +223,7 @@ func (errTimeout) Temporary() bool { return true }
 func (v *VConn) WriteTo(p []byte, addr net.Addr) (int, error) {
 	fa, ok := addr.(FlowAddr)
 	if !ok {
-		return 0, errors.New("relay: alamat bukan flow")
+		return 0, errors.New("relay: address is not a flow")
 	}
 	if err := v.link.SendDatagram(append(putUvarint(fa.ID), p...)); err != nil {
 		return 0, err

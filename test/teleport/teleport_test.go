@@ -132,14 +132,14 @@ func setup(t *testing.T) *lab {
 		l.start(r, l.front, r, "/w/ssh35", "relay", "--listen", "0.0.0.0:4433", "--authority", r+":4433",
 			"--cert-out", "/w/"+r+".pem", "--agents", "/w/relay-agents", "--clients", "/w/relay-clients")
 		l.must("network", "connect", "--alias", r, l.back, l.name(r))
-		l.waitLog(r, "relay mendengar", 1)
+		l.waitLog(r, "relay listening", 1)
 	}
 	if o, err := l.sh("client", "cat /w/relay1.pem /w/relay2.pem > /w/ca.pem"); err != nil {
 		t.Fatal(o)
 	}
 	l.start("agent", l.back, "agent", "/w/ssh35", "agent", "--relay", l.relays, "--relay-ca", "/w/ca.pem", "--name", "web1",
 		"--host-key", "/w/agent", "--authorized-keys", "/w/authorized_keys", "--audit-log", "/w/audit.log")
-	l.waitLog("agent", "agent terdaftar di", 2)
+	l.waitLog("agent", "agent registered with", 2)
 	return l
 }
 
@@ -174,7 +174,7 @@ func TestTeleportStyle_RelayAgentClient(t *testing.T) {
 	})
 	step("04_nama_baru_butuh_verifikasi_ID", func(t *testing.T) {
 		o, err := l.connect("web1 hostname")
-		if err == nil || !strings.Contains(o, "belum dikenal") {
+		if err == nil || !strings.Contains(o, "unknown server") {
 			t.Fatalf("%v %s", err, o)
 		}
 	})
@@ -204,7 +204,7 @@ func TestTeleportStyle_RelayAgentClient(t *testing.T) {
 	})
 	step("09_agent_tak_terdaftar_ditolak_relay", func(t *testing.T) {
 		o, _ := l.sh("client", "timeout 8 /w/ssh35 agent --relay relay1:4433 --relay-ca /w/ca.pem --name web1 --host-key /w/rogue --authorized-keys /w/authorized_keys 2>&1; true")
-		if !strings.Contains(o, "relay menolak") || strings.Contains(o, "terdaftar di") {
+		if !strings.Contains(o, "relay refused") || strings.Contains(o, "registered with") {
 			t.Fatalf("%s", o)
 		}
 	})
@@ -230,7 +230,7 @@ func TestTeleportStyle_RelayAgentClient(t *testing.T) {
 				t.Fatalf("urutan rusak di %d: %q\n%s", i, got, e)
 			}
 		}
-		if len(lines) != 45 || !strings.HasPrefix(string(c), "0") || !strings.Contains(string(e), "sesi dipulihkan") {
+		if len(lines) != 45 || !strings.HasPrefix(string(c), "0") || !strings.Contains(string(e), "session resumed") {
 			t.Fatalf("baris=%d kode=%q\n%s", len(lines), c, e)
 		}
 		t.Logf("45/45 baris utuh dan berurutan\n%s", e)
@@ -250,9 +250,9 @@ func TestTeleportStyle_RelayAgentClient(t *testing.T) {
 	})
 
 	step("12_relay_hidup_lagi_agent_menyambung_ulang", func(t *testing.T) {
-		before := strings.Count(l.logs("agent"), "agent terdaftar di relay1:4433")
+		before := strings.Count(l.logs("agent"), "agent registered with relay1:4433")
 		l.must("start", l.name("relay1"))
-		l.waitLog("agent", "agent terdaftar di relay1:4433", before+1)
+		l.waitLog("agent", "agent registered with relay1:4433", before+1)
 		o, err := l.sh("client", clientBase+" --relay relay1:4433 web1 hostname")
 		if err != nil || strings.TrimSpace(o) != "agent" {
 			t.Fatalf("%v %q", err, o)

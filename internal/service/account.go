@@ -47,7 +47,7 @@ func (a *Account) AuthorizedKeys() ([]string, error) {
 		return nil, err
 	}
 	if !st.Mode().IsRegular() || st.Size() > 64<<10 {
-		return nil, errors.New("authorized_keys bukan berkas biasa atau terlalu besar")
+		return nil, errors.New("authorized_keys is not a regular file or is too large")
 	}
 	f, err := os.Open(path)
 	if err != nil {

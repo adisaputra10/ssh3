@@ -124,12 +124,12 @@ func prepare(t *testing.T) bins {
 func TestBinary_DirectConnect_SSH35(t *testing.T) {
 	b := prepare(t)
 	out := startDaemon(t, "Device ID:", b.bin, "server", "--listen", "127.0.0.1:0", "--host-key", b.host, "--authorized-keys", b.auth)
-	addr := field(out.String(), "SSH3.5 mendengar di udp/")
+	addr := field(out.String(), "SSH3.5 listening on udp/")
 	pins := filepath.Join(b.dir, "pins.json")
 
 	// server baru tanpa --host-id/--accept-new ditolak
 	_, e, c := sh(t, b.bin, "connect", "-i", b.user, "--pins", pins, addr, "echo", "x")
-	if c == 0 || !strings.Contains(e, "belum dikenal") {
+	if c == 0 || !strings.Contains(e, "unknown server") {
 		t.Fatalf("server tak dikenal harus ditolak: %d %s", c, e)
 	}
 	o, e, c := sh(t, b.bin, "connect", "-i", b.user, "--pins", pins, "--host-id", b.hostID, addr, "echo", "halo-biner")
@@ -155,8 +155,8 @@ func TestBinary_DirectConnect_SSH35(t *testing.T) {
 func TestBinary_ViaRelayByDeviceID(t *testing.T) {
 	b := prepare(t)
 	cert := filepath.Join(b.dir, "relay.pem")
-	rout := startDaemon(t, "sertifikat:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--allow-any-agent")
-	raddr := field(rout.String(), "relay mendengar di udp/")
+	rout := startDaemon(t, "certificate:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--allow-any-agent")
+	raddr := field(rout.String(), "relay listening on udp/")
 	startDaemon(t, "Device ID:", b.bin, "agent", "--relay", raddr, "--relay-ca", cert, "--host-key", b.host, "--authorized-keys", b.auth)
 	pins := filepath.Join(b.dir, "pins.json")
 	o, e, c := sh(t, b.bin, "connect", "-i", b.user, "--pins", pins, "--relay", raddr, "--relay-ca", cert, b.hostID, "echo", "lewat-relay")
@@ -180,13 +180,13 @@ func TestBinary_OpenSSHClientToSameServer(t *testing.T) {
 	p2, _ := os.ReadFile(ossh + ".pub")
 	os.WriteFile(b.auth, append(p1, p2...), 0o600)
 	out := startDaemon(t, "Device ID:", b.bin, "server", "--listen", "127.0.0.1:0", "--host-key", b.host, "--authorized-keys", b.auth)
-	addr := field(out.String(), "SSH2   mendengar di tcp/")
-	if addr != field(out.String(), "SSH3.5 mendengar di udp/") {
+	addr := field(out.String(), "SSH2   listening on tcp/")
+	if addr != field(out.String(), "SSH3.5 listening on udp/") {
 		t.Fatalf("SSH2 dan SSH3.5 harus di nomor port yang sama:\n%s", out.String())
 	}
 	_, port, _ := strings.Cut(addr, ":")
 	kh := filepath.Join(b.dir, "kh")
-	os.WriteFile(kh, []byte("[127.0.0.1]:"+port+" "+field(out.String(), "kunci host SSH2: ")+"\n"), 0o600)
+	os.WriteFile(kh, []byte("[127.0.0.1]:"+port+" "+field(out.String(), "SSH2 host key: ")+"\n"), 0o600)
 	o, e, c := sh(t, sshBin, "-F", "none", "-i", ossh, "-o", "IdentitiesOnly=yes", "-o", "UserKnownHostsFile="+kh,
 		"-o", "StrictHostKeyChecking=yes", "-o", "BatchMode=yes", "-p", port, "u@127.0.0.1", "echo", "dari-openssh")
 	if c != 0 || !strings.Contains(o, "dari-openssh") {
@@ -197,7 +197,7 @@ func TestBinary_OpenSSHClientToSameServer(t *testing.T) {
 func TestBinary_DaemonsNeedExplicitConfig(t *testing.T) {
 	bin := buildBinary(t)
 	for _, role := range []string{"server", "agent"} {
-		if _, e, c := sh(t, bin, role); c != 2 || !strings.Contains(e, "konfigurasi eksplisit") {
+		if _, e, c := sh(t, bin, role); c != 2 || !strings.Contains(e, "explicit configuration") {
 			t.Fatalf("%s: %d %s", role, c, e)
 		}
 	}
@@ -207,7 +207,7 @@ func TestBinary_DaemonsNeedExplicitConfig(t *testing.T) {
 func TestBinary_DefaultIdentitySelectsSSH35(t *testing.T) {
 	b := prepare(t)
 	out := startDaemon(t, "Device ID:", b.bin, "server", "--listen", "127.0.0.1:0", "--host-key", b.host, "--authorized-keys", b.auth)
-	addr := field(out.String(), "SSH3.5 mendengar di udp/")
+	addr := field(out.String(), "SSH3.5 listening on udp/")
 	key, err := os.ReadFile(b.user)
 	if err != nil {
 		t.Fatal(err)
@@ -225,14 +225,14 @@ func TestBinary_DefaultIdentitySelectsSSH35(t *testing.T) {
 func TestBinary_VersionProvesPQC(t *testing.T) {
 	b := prepare(t)
 	out := startDaemon(t, "Device ID:", b.bin, "server", "--listen", "127.0.0.1:0", "--host-key", b.host, "--authorized-keys", b.auth)
-	addr := field(out.String(), "SSH3.5 mendengar di udp/")
+	addr := field(out.String(), "SSH3.5 listening on udp/")
 	o, e, code := sh(t, b.bin, "version")
-	if code != 0 || !strings.Contains(o, "X25519MLKEM768 (ID 0x11ec)") || !strings.Contains(o, "terverifikasi") {
+	if code != 0 || !strings.Contains(o, "X25519MLKEM768 (ID 0x11ec)") || !strings.Contains(o, "verified") {
 		t.Fatal(code, o, e)
 	}
 	// Tanpa kunci bawaan koneksi login tidak bisa dilakukan; bagian handshake tetap terbukti.
 	o, _, _ = sh(t, b.bin, "version", addr)
-	if !strings.Contains(o, "handshake QUIC hanya dengan X25519MLKEM768: BERHASIL") {
+	if !strings.Contains(o, "QUIC handshake with only X25519MLKEM768: SUCCEEDED") {
 		t.Fatal(o)
 	}
 }
@@ -261,7 +261,7 @@ func TestBinary_AutoFallbackWhenSSH3Unavailable(t *testing.T) {
 	blocked := tcpOnly(t, addr)
 	os.WriteFile(pins, []byte(strings.ReplaceAll(string(saved), addr, blocked)), 0o600)
 	o, e, c := sh(t, b.bin, "-v", "--ssh2-key", k, "--known-hosts", knownHostsFor(t, b, blocked, out.String()), "--pins", pins, blocked, "echo", "dua")
-	if c != 0 || !strings.Contains(o, "dua") || !strings.Contains(e, "PERINGATAN: "+blocked+" biasanya SSH3") || !strings.Contains(e, "protocol=ssh2") {
+	if c != 0 || !strings.Contains(o, "dua") || !strings.Contains(e, "WARNING: "+blocked+" is normally SSH3") || !strings.Contains(e, "protocol=ssh2") {
 		t.Fatal(c, o, e)
 	}
 	if after, _ := os.ReadFile(pins); !strings.Contains(string(after), `"ssh35"`) {
@@ -291,7 +291,7 @@ func TestBinary_CtrlCWhenServerGone(t *testing.T) {
 	}
 	waitFor(sout, "Device ID:")
 	cl := exec.Command(b.bin, "connect", "-tt", "-i", b.user, "--host-id", b.hostID, "--pins", filepath.Join(b.dir, "pins.json"),
-		field(sout.String(), "SSH3.5 mendengar di udp/"))
+		field(sout.String(), "SSH3.5 listening on udp/"))
 	in, err := cl.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -305,13 +305,13 @@ func TestBinary_CtrlCWhenServerGone(t *testing.T) {
 	io.WriteString(in, "echo siap\n")
 	waitFor(out, "siap")
 	srv.Process.Kill()
-	waitFor(out, "koneksi terputus")
+	waitFor(out, "connection lost")
 	in.Write([]byte{3})
 	done := make(chan error, 1)
 	go func() { done <- cl.Wait() }()
 	select {
 	case <-done:
-		if !strings.Contains(out.String(), "dihentikan pengguna") {
+		if !strings.Contains(out.String(), "stopped by the user") {
 			t.Fatal(out.String())
 		}
 	case <-time.After(15 * time.Second):
@@ -341,7 +341,7 @@ func TestBinary_DaemonConfigAndNodeByName(t *testing.T) {
 	conf := write("daemon.yaml", "relay:\n  listen: "+raddr+"\n  cert-out: relay.pem\n  agents: agents\n  clients: clients\n"+
 		"agent:\n  relay: "+raddr+"\n  relay-ca: relay.pem\n  name: web-uji\n  host-key: host\n  authorized-keys: authorized_keys\n"+
 		"server:\n  enabled: false\n")
-	startDaemon(t, "agent terdaftar di", b.bin, "daemon", "--config", conf)
+	startDaemon(t, "agent registered with", b.bin, "daemon", "--config", conf)
 
 	key, err := os.ReadFile(b.user)
 	if err != nil {
@@ -384,7 +384,7 @@ func TestBinary_DaemonConfigAndNodeByName(t *testing.T) {
 	}
 
 	// Contoh di docs harus berbentuk benar; salah ketik bagian harus ditolak.
-	if _, e, c := sh(t, b.bin, "daemon", "--config", write("salah.yaml", "serverr:\n  listen: x\n")); c != 2 || !strings.Contains(e, "bagian tidak dikenal") {
+	if _, e, c := sh(t, b.bin, "daemon", "--config", write("salah.yaml", "serverr:\n  listen: x\n")); c != 2 || !strings.Contains(e, "unknown section") {
 		t.Fatal(c, e)
 	}
 }
@@ -399,10 +399,10 @@ func TestBinary_SecondAgentSameKeyDoesNotOrphanFirst(t *testing.T) {
 	uid, _, _ := sh(t, b.bin, "id", b.user)
 	os.WriteFile(agents, []byte(b.hostID+" kembar\n"), 0o600)
 	os.WriteFile(clients, []byte(strings.TrimSpace(uid)+"\n"), 0o600)
-	rout := startDaemon(t, "sertifikat:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--agents", agents, "--clients", clients)
-	raddr := field(rout.String(), "relay mendengar di udp/")
+	rout := startDaemon(t, "certificate:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--agents", agents, "--clients", clients)
+	raddr := field(rout.String(), "relay listening on udp/")
 	agentArgs := []string{"agent", "--relay", raddr, "--relay-ca", cert, "--name", "kembar", "--host-key", b.host, "--authorized-keys", b.auth}
-	startDaemon(t, "agent terdaftar di", b.bin, agentArgs...)
+	startDaemon(t, "agent registered with", b.bin, agentArgs...)
 
 	second := exec.Command(b.bin, agentArgs...)
 	out := &syncBuf{}
@@ -410,7 +410,7 @@ func TestBinary_SecondAgentSameKeyDoesNotOrphanFirst(t *testing.T) {
 	if err := second.Start(); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 100 && !strings.Contains(out.String(), "agent terdaftar di"); i++ {
+	for i := 0; i < 100 && !strings.Contains(out.String(), "agent registered with"); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	second.Process.Kill()
@@ -432,9 +432,9 @@ func TestBinary_SecondAgentSameKeyDoesNotOrphanFirst(t *testing.T) {
 func TestBinary_RelayKeepsAgentSessionLog(t *testing.T) {
 	b := prepare(t)
 	cert, logs := filepath.Join(b.dir, "relay.pem"), filepath.Join(b.dir, "logs")
-	rout := startDaemon(t, "sertifikat:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--allow-any-agent", "--log-dir", logs, "--log-days", "7")
-	raddr := field(rout.String(), "relay mendengar di udp/")
-	startDaemon(t, "agent terdaftar di", b.bin, "agent", "--relay", raddr, "--relay-ca", cert, "--name", "catat", "--host-key", b.host, "--authorized-keys", b.auth)
+	rout := startDaemon(t, "certificate:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--allow-any-agent", "--log-dir", logs, "--log-days", "7")
+	raddr := field(rout.String(), "relay listening on udp/")
+	startDaemon(t, "agent registered with", b.bin, "agent", "--relay", raddr, "--relay-ca", cert, "--name", "catat", "--host-key", b.host, "--authorized-keys", b.auth)
 	base := []string{"connect", "-i", b.user, "--host-id", b.hostID, "--pins", filepath.Join(b.dir, "p.json"), "--relay", raddr, "--relay-ca", cert}
 	if o, e, c := sh(t, b.bin, append(base, "catat", "echo", "perintah-langsung")...); c != 0 {
 		t.Fatal(c, o, e)
@@ -484,10 +484,10 @@ func TestBinary_SessionLogOffByDefault(t *testing.T) {
 			if c.name == "relay-log-false" {
 				ra = append(ra, "--log=false")
 			}
-			rout := startDaemon(t, "sertifikat:", b.bin, ra...)
-			raddr := field(rout.String(), "relay mendengar di udp/")
+			rout := startDaemon(t, "certificate:", b.bin, ra...)
+			raddr := field(rout.String(), "relay listening on udp/")
 			aa := append([]string{"agent", "--relay", raddr, "--relay-ca", cert, "--name", "diam", "--host-key", b.host, "--authorized-keys", b.auth}, c.agentArg...)
-			startDaemon(t, "agent terdaftar di", b.bin, aa...)
+			startDaemon(t, "agent registered with", b.bin, aa...)
 			o, e, code := sh(t, b.bin, "connect", "-i", b.user, "--host-id", b.hostID, "--pins", filepath.Join(b.dir, "p.json"), "--relay", raddr, "--relay-ca", cert, "diam", "echo", "halo")
 			if code != 0 || !strings.Contains(o, "halo") {
 				t.Fatal(code, o, e)
@@ -516,29 +516,29 @@ func TestBinary_RunOnManyNodes(t *testing.T) {
 	if err := os.WriteFile(clients, []byte(strings.TrimSpace(id)+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	rout := startDaemon(t, "sertifikat:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--allow-any-agent", "--clients", clients)
-	raddr := field(rout.String(), "relay mendengar di udp/")
+	rout := startDaemon(t, "certificate:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--allow-any-agent", "--clients", clients)
+	raddr := field(rout.String(), "relay listening on udp/")
 	for _, name := range []string{"web1", "web2"} {
 		host := filepath.Join(b.dir, "host-"+name)
 		if _, e, c := sh(t, b.bin, "keygen", "-f", host); c != 0 {
 			t.Fatal(e)
 		}
-		startDaemon(t, "agent terdaftar di", b.bin, "agent", "--relay", raddr, "--relay-ca", cert, "--name", name, "--host-key", host, "--authorized-keys", b.auth)
+		startDaemon(t, "agent registered with", b.bin, "agent", "--relay", raddr, "--relay-ca", cert, "--name", name, "--host-key", host, "--authorized-keys", b.auth)
 	}
 	base := []string{"run", "-i", b.user, "--pins", filepath.Join(b.dir, "multi.json"), "--relay", raddr, "--relay-ca", cert}
 
 	// Belum dikenal dan tanpa --accept-new: ditolak, tidak bertanya apa pun.
 	_, e, c := sh(t, b.bin, append(base, "web*", "echo", "x")...)
-	if c == 0 || !strings.Contains(e, "belum dikenal") || !strings.Contains(e, "2 gagal") {
+	if c == 0 || !strings.Contains(e, "unknown server") || !strings.Contains(e, "2 failed") {
 		t.Fatal(c, e)
 	}
 	o, e, c := sh(t, b.bin, append(base, "--accept-new", "all", "echo", "halo-semua")...)
-	if c != 0 || !strings.Contains(o, "web1 | halo-semua") || !strings.Contains(o, "web2 | halo-semua") || !strings.Contains(e, "2 berhasil") {
+	if c != 0 || !strings.Contains(o, "web1 | halo-semua") || !strings.Contains(o, "web2 | halo-semua") || !strings.Contains(e, "2 succeeded") {
 		t.Fatal(c, o, e)
 	}
 	// Pin keduanya tersimpan walau ditulis bersamaan: kini tanpa --accept-new pun bisa.
 	o, e, c = sh(t, b.bin, append(base, "web1,web2,tidakada", "echo", "lagi")...)
-	if c != 1 || !strings.Contains(o, "web1     | lagi") || !strings.Contains(o, "web2     | lagi") || !strings.Contains(e, "1 gagal (tidakada)") {
+	if c != 1 || !strings.Contains(o, "web1     | lagi") || !strings.Contains(o, "web2     | lagi") || !strings.Contains(e, "1 failed (tidakada)") {
 		t.Fatal(c, o, e)
 	}
 }
@@ -560,8 +560,8 @@ func TestBinary_RelayTokenGuardsOnlyAgentRegistration(t *testing.T) {
 	}
 	tokFile := filepath.Join(b.dir, "relay.token")
 	os.WriteFile(tokFile, []byte("# token relay\n"+tok+"\n"), 0o600)
-	rout := startDaemon(t, "sertifikat:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--agents", agents, "--clients", clients, "--token-file", tokFile)
-	raddr := field(rout.String(), "relay mendengar di udp/")
+	rout := startDaemon(t, "certificate:", b.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--agents", agents, "--clients", clients, "--token-file", tokFile)
+	raddr := field(rout.String(), "relay listening on udp/")
 
 	// Tanpa token (dan token salah): ditolak dengan pesan yang jelas.
 	for _, extra := range [][]string{nil, {"--relay-token", "salah-salah-salah-salah"}} {
@@ -572,12 +572,12 @@ func TestBinary_RelayTokenGuardsOnlyAgentRegistration(t *testing.T) {
 		if err := bad.Start(); err != nil {
 			t.Fatal(err)
 		}
-		for i := 0; i < 50 && !strings.Contains(out.String(), "token salah"); i++ {
+		for i := 0; i < 50 && !strings.Contains(out.String(), "wrong or missing token"); i++ {
 			time.Sleep(100 * time.Millisecond)
 		}
 		bad.Process.Kill()
 		bad.Wait()
-		if !strings.Contains(out.String(), "token salah atau belum diisi") || strings.Contains(out.String(), "terdaftar di") {
+		if !strings.Contains(out.String(), "wrong or missing token") || strings.Contains(out.String(), "registered with") {
 			t.Fatalf("agent tanpa token sah harus ditolak: %s", out.String())
 		}
 	}
@@ -586,7 +586,7 @@ func TestBinary_RelayTokenGuardsOnlyAgentRegistration(t *testing.T) {
 	}
 
 	// Dengan token: terdaftar; ls dan connect tidak butuh token.
-	startDaemon(t, "agent terdaftar di", b.bin, "agent", "--relay", raddr, "--relay-ca", cert, "--name", "bertoken", "--host-key", b.host, "--authorized-keys", b.auth, "--relay-token-file", tokFile)
+	startDaemon(t, "agent registered with", b.bin, "agent", "--relay", raddr, "--relay-ca", cert, "--name", "bertoken", "--host-key", b.host, "--authorized-keys", b.auth, "--relay-token-file", tokFile)
 	o, e, c := sh(t, b.bin, "ls", "-i", b.user, "--relay", raddr, "--relay-ca", cert)
 	if c != 0 || !strings.Contains(o, "bertoken") {
 		t.Fatal(c, o, e)
@@ -597,7 +597,7 @@ func TestBinary_RelayTokenGuardsOnlyAgentRegistration(t *testing.T) {
 		t.Fatal(c, o, e)
 	}
 	// Token pendek ditolak di relay.
-	if _, e, c := sh(t, b.bin, "relay", "--allow-any-agent", "--token", "pendek"); c != 2 || !strings.Contains(e, "16 karakter") {
+	if _, e, c := sh(t, b.bin, "relay", "--allow-any-agent", "--token", "pendek"); c != 2 || !strings.Contains(e, "16 characters") {
 		t.Fatal(c, e)
 	}
 }

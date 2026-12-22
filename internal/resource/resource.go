@@ -73,7 +73,7 @@ func For(name string, d Device) (Limits, error) {
 	}
 	l, ok := table[Class(name)]
 	if !ok {
-		return Limits{}, fmt.Errorf("resource: profil tidak dikenal %q (auto|server|laptop|mobile|edge)", name)
+		return Limits{}, fmt.Errorf("resource: unknown profile %q (auto|server|laptop|mobile|edge)", name)
 	}
 	return l, nil
 }

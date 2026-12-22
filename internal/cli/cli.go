@@ -63,38 +63,38 @@ func Resolve(argv []string) (role Role, util string, rest []string) {
 // Version string dibuat saat build.
 var Version = "0.1.0-dev"
 
-const usage = `ssh3 - satu biner untuk semua peran
+const usage = `ssh3 - one binary for every role
 
-Pemakaian sehari-hari, seperti ssh:
-  ssh3 [USER@]HOST [PERINTAH...]        (SSH3.5 di UDP 22 bila server menjawab, selain itu SSH2 di TCP 22)
-  ssh3 keygen                           (buat identitas klien bawaan, sekali per komputer)
-  ssh3 NAMA                             (node lewat relay; isi relay dan relay-ca di client.yaml)
-  ssh3 ls                               (daftar node di relay)
-  ssh3 run web1,db1|web*|all PERINTAH   (satu perintah ke banyak node sekaligus)
-  ssh3 daemon --config /etc/ssh3/config.yaml   (server, relay, agent sesuai berkas)
+Everyday use, like ssh:
+  ssh3 [USER@]HOST [COMMAND...]         (SSH3.5 on UDP 22 if the server answers, otherwise SSH2 on TCP 22)
+  ssh3 keygen                           (create the default client identity, once per computer)
+  ssh3 NAME                             (a node through the relay; set relay and relay-ca in client.yaml)
+  ssh3 ls                               (list the nodes on the relay)
+  ssh3 run web1,db1|web*|all COMMAND    (one command on many nodes at once)
+  ssh3 daemon --config /etc/ssh3/config.yaml   (server, relay, agent as set in the file)
 
-Lainnya:
+More:
   ssh3 keygen -f FILE [-t mldsa65-ed25519|mldsa44-ed25519|mldsa65-rsa3072|ed25519|rsa3072]
-  ssh3 id FILE                       cetak Device ID sebuah kunci
+  ssh3 id FILE                       print the Device ID of a key
   ssh3 server --host-key FILE --authorized-keys FILE [--listen 127.0.0.1:2222]
-  ssh3 token                         cetak token acak untuk relay (token-file) dan agent (relay-token-file)
+  ssh3 token                         print a random token for the relay (token-file) and agents (relay-token-file)
   ssh3 relay   --agents FILE [--clients FILE] [--listen ADDR] [--cert-out FILE] [--token-file F]
   ssh3 agent   --relay R[,R2] --relay-ca F --host-key F --authorized-keys F [--name web1] [--audit-log F] [--relay-token-file F]
   ssh3 ls      -i KEY --relay R --relay-ca FILE
-  ssh3 connect -i KEY --relay R[,R2] --relay-ca F [--accept-new] NAMA|d35-... [PERINTAH...]  (tanpa perintah = shell)
-  ssh3 connect -i KEY [--host-id d35-... | --accept-new] [-v] HOST:PORT PERINTAH...
-  ssh3 connect -i KEY --ssh2-key K --known-hosts F [-2|-3] USER@HOST:PORT PERINTAH...   (negosiasi)
-  ssh3 connect -i KEY --host-id d35-... --relay R --relay-ca F HOST:PORT PERINTAH...    (router)
-  ssh3 connect -i KEY --relay HOST:PORT --relay-ca FILE d35-... PERINTAH...
+  ssh3 connect -i KEY --relay R[,R2] --relay-ca F [--accept-new] NAME|d35-... [COMMAND...]  (no command = shell)
+  ssh3 connect -i KEY [--host-id d35-... | --accept-new] [-v] HOST:PORT COMMAND...
+  ssh3 connect -i KEY --ssh2-key K --known-hosts F [-2|-3] USER@HOST:PORT COMMAND...   (negotiation)
+  ssh3 connect -i KEY --host-id d35-... --relay R --relay-ca F HOST:PORT COMMAND...    (router)
+  ssh3 connect -i KEY --relay HOST:PORT --relay-ca FILE d35-... COMMAND...
   ssh3 ca      --key F --issuer URL --client-id ID --allow-email|--allow-domain|--allow-group X
   ssh3 login   --issuer URL --client-id ID --ca-url https://... [--ca-cert F] [--flow device|pkce]
-  ssh3 ca|login --config FILE.yaml   (kunci = nama flag; login membaca <config user>/ssh3/login.yaml)
-                lalu: ssh3 connect -i <kunci hasil login> ...   (node/relay: --trusted-ca ca.pub)
-  ssh3 connect USER@HOST [PERINTAH...]                 (SSH2 biasa: kunci ~/.ssh, lalu password)
-  ssh3 connect -i ~/.ssh/id_ed25519 [-p 22] USER@HOST  (private key OpenSSH)
+  ssh3 ca|login --config FILE.yaml   (keys = flag names; login reads <user config>/ssh3/login.yaml)
+                then: ssh3 connect -i <key produced by login> ...   (node/relay: --trusted-ca ca.pub)
+  ssh3 connect USER@HOST [COMMAND...]                  (plain SSH2: ~/.ssh keys, then password)
+  ssh3 connect -i ~/.ssh/id_ed25519 [-p 22] USER@HOST  (OpenSSH private key)
   ssh3 connect --password USER@HOST
-  ssh3 passwd FILE USER                                (untuk server --password-file, bawaan mati)
-  ssh3 version [HOST]                  (bukti PQC: uji lokal, lalu terhadap server)
+  ssh3 passwd FILE USER                                (for server --password-file, off by default)
+  ssh3 version [HOST]                  (PQC proof: a local test, then against a server)
 `
 
 // Stdin dipakai `connect`; variabel agar bisa diganti di uji.

@@ -50,19 +50,19 @@ func pause() {
 	if silent || os.Getenv("SSH3_SETUP_NOPAUSE") != "" {
 		return
 	}
-	fmt.Print("\nTekan Enter untuk menutup...")
+	fmt.Print("\nPress Enter to close...")
 	var s string
 	fmt.Scanln(&s)
 }
 
 func run(args []string) error {
 	fs := flag.NewFlagSet("ssh3-setup", flag.ContinueOnError)
-	dir := fs.String("dir", defaultDir(), "folder pemasangan")
-	uninstall := fs.Bool("uninstall", false, "hapus ssh3")
-	daemon := fs.String("daemon", "ask", "jalankan `ssh3 daemon` saat login: yes, no, ask")
-	noPath := fs.Bool("no-path", false, "jangan ubah PATH")
-	fs.BoolVar(&silent, "silent", false, "tanpa pertanyaan")
-	fs.BoolVar(&silent, "S", false, "sama dengan --silent")
+	dir := fs.String("dir", defaultDir(), "install folder")
+	uninstall := fs.Bool("uninstall", false, "remove ssh3")
+	daemon := fs.String("daemon", "ask", "run `ssh3 daemon` at login: yes, no, ask")
+	noPath := fs.Bool("no-path", false, "do not change the PATH")
+	fs.BoolVar(&silent, "silent", false, "no questions")
+	fs.BoolVar(&silent, "S", false, "same as --silent")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -85,9 +85,9 @@ func defaultDir() string {
 func doInstall(dir, daemon string, noPath bool) error {
 	bin, err := payload.ReadFile("payload/" + exeName)
 	if err != nil {
-		return errors.New("installer ini dibuat tanpa ssh3.exe; jalankan installer/build-windows.ps1")
+		return errors.New("this installer was built without ssh3.exe; run installer/build-windows.ps1")
 	}
-	fmt.Printf("Memasang ssh3 %s ke %s\n", version, dir)
+	fmt.Printf("Installing ssh3 %s to %s\n", version, dir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
@@ -107,7 +107,7 @@ func doInstall(dir, daemon string, noPath bool) error {
 			return err
 		}
 		if changed {
-			fmt.Println("PATH pengguna diperbarui (buka terminal baru).")
+			fmt.Println("User PATH updated (open a new terminal).")
 		}
 	}
 	if err := writeUninstallEntry(dir); err != nil {
@@ -117,15 +117,15 @@ func doInstall(dir, daemon string, noPath bool) error {
 	case "yes":
 		err = enableDaemon(dir)
 	case "ask":
-		if !silent && fileExists(daemonConfig()) && askYes("Config agent/relay ditemukan ("+daemonConfig()+"). Jalankan `ssh3 daemon` otomatis saat login?") {
+		if !silent && fileExists(daemonConfig()) && askYes("Agent/relay config found ("+daemonConfig()+"). Run `ssh3 daemon` automatically at login?") {
 			err = enableDaemon(dir)
 		}
 	}
 	if err != nil {
 		return err
 	}
-	fmt.Println("Selesai. Coba: ssh3 keygen, lalu ssh3 USER@HOST")
-	fmt.Println("Hapus: Settings > Apps > ssh3, atau", filepath.Join(dir, uninstName))
+	fmt.Println("Done. Try: ssh3 keygen, then ssh3 USER@HOST")
+	fmt.Println("Uninstall: Settings > Apps > ssh3, or", filepath.Join(dir, uninstName))
 	return nil
 }
 
@@ -136,7 +136,7 @@ func doUninstall(dir string) error {
 		}
 		k.Close()
 	}
-	fmt.Println("Menghapus ssh3 dari", dir)
+	fmt.Println("Removing ssh3 from", dir)
 	_ = disableDaemon()
 	stopRunning(dir)
 	if _, err := removeFromPath(dir); err != nil {
@@ -156,7 +156,7 @@ func doUninstall(dir string) error {
 		_ = os.Remove(self)
 	}
 	_ = os.Remove(dir) // hanya bila kosong
-	fmt.Println("Selesai. Config dan kunci di", configDir(), "tidak dihapus.")
+	fmt.Println("Done. Config and keys in", configDir(), "were not removed.")
 	return nil
 }
 
@@ -182,7 +182,7 @@ func replaceFile(path string, data []byte) error {
 	}
 	old := fmt.Sprintf("%s.old%d", path, os.Getpid())
 	if err := os.Rename(path, old); err != nil {
-		return fmt.Errorf("tidak bisa mengganti %s (tutup sesi ssh3 yang berjalan): %w", path, err)
+		return fmt.Errorf("cannot replace %s (close any running ssh3 session): %w", path, err)
 	}
 	p, _ := windows.UTF16PtrFromString(old)
 	_ = windows.MoveFileEx(p, nil, windows.MOVEFILE_DELAY_UNTIL_REBOOT)
@@ -284,7 +284,7 @@ func enableDaemon(dir string) error {
 		return fmt.Errorf("schtasks: %v: %s", err, strings.TrimSpace(string(out)))
 	}
 	_ = exec.Command("schtasks", "/Run", "/TN", taskName).Run()
-	fmt.Println("`ssh3 daemon` akan berjalan otomatis saat login (tugas terjadwal", taskName+").")
+	fmt.Println("`ssh3 daemon` will run automatically at login (scheduled task", taskName+").")
 	return nil
 }
 

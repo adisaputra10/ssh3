@@ -22,13 +22,13 @@ func runVersion(ctx context.Context, args []string, stdout, stderr io.Writer) (i
 	if len(args) > 1 {
 		return 0, usagef("version [[USER@]HOST[:PORT]]")
 	}
-	fmt.Fprintf(stdout, "ssh3 %s (%s, %s/%s)\n\nUji lokal:\n", Version, runtime.Version(), runtime.GOOS, runtime.GOARCH)
+	fmt.Fprintf(stdout, "ssh3 %s (%s, %s/%s)\n\nLocal test:\n", Version, runtime.Version(), runtime.GOOS, runtime.GOARCH)
 
 	curve, err := localHandshake(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("uji KEX: %w", err)
+		return 0, fmt.Errorf("KEX test: %w", err)
 	}
-	fmt.Fprintf(stdout, "  pertukaran kunci  %s (ID 0x%04x), handshake TLS 1.3 berhasil\n", curve, uint16(curve))
+	fmt.Fprintf(stdout, "  key exchange      %s (ID 0x%04x), TLS 1.3 handshake succeeded\n", curve, uint16(curve))
 
 	k, err := identity.Generate(identity.KindMLDSA65Ed25519)
 	if err != nil {
@@ -40,13 +40,13 @@ func runVersion(ctx context.Context, args []string, stdout, stderr io.Writer) (i
 		err = k.Public().Verify(identity.RoleClient, msg, extra, sig)
 	}
 	if err != nil {
-		return 0, fmt.Errorf("uji tanda tangan: %w", err)
+		return 0, fmt.Errorf("signature test: %w", err)
 	}
-	fmt.Fprintf(stdout, "  identitas         %s: tanda tangan %d byte, kunci publik %d byte, terverifikasi\n",
+	fmt.Fprintf(stdout, "  identity          %s: signature %d bytes, public key %d bytes, verified\n",
 		k.Kind(), len(sig), len(k.Public().Marshal()))
-	fmt.Fprintln(stdout, "  jalur SSH2        mlkem768x25519-sha256 ditawarkan (dipakai bila server mendukung)")
+	fmt.Fprintln(stdout, "  SSH2 path         mlkem768x25519-sha256 offered (used if the server supports it)")
 	if len(args) == 0 {
-		fmt.Fprintln(stdout, "\nUntuk membuktikan terhadap server: ssh3 version HOST")
+		fmt.Fprintln(stdout, "\nTo prove it against a server: ssh3 version HOST")
 		return 0, nil
 	}
 
@@ -73,12 +73,12 @@ func runVersion(ctx context.Context, args []string, stdout, stderr io.Writer) (i
 	qc, err := quic.DialAddr(cx, addr, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{http3.NextProtoH3},
 		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}}, nil)
 	if err != nil {
-		fmt.Fprintf(stdout, "  handshake PQC lewat QUIC/UDP GAGAL: %v\n", err)
+		fmt.Fprintf(stdout, "  PQC handshake over QUIC/UDP FAILED: %v\n", err)
 	} else {
-		fmt.Fprintf(stdout, "  handshake QUIC hanya dengan %s: BERHASIL\n", qc.ConnectionState().TLS.CurveID)
+		fmt.Fprintf(stdout, "  QUIC handshake with only %s: SUCCEEDED\n", qc.ConnectionState().TLS.CurveID)
 		_ = qc.CloseWithError(0, "version")
 	}
-	fmt.Fprintln(stdout, "  koneksi dengan login:")
+	fmt.Fprintln(stdout, "  connection with login:")
 	// Koneksi biasa dengan -v: menampilkan protokol, KEX, dan identitas yang benar-benar dipakai.
 	return runConnect(ctx, []string{"-v", args[0], "exit 0"}, stdout, stdout)
 }

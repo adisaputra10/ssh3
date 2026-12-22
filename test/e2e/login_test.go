@@ -138,9 +138,9 @@ func startCA(t *testing.T, b bins, issuer, clientID string, extra ...string) (ca
 		t.Fatal(e)
 	}
 	tlsFile = key + "-tls.pem"
-	out = startDaemon(t, "kunci publik CA:", b.bin, append([]string{"ca", "--key", key, "--issuer", issuer, "--client-id", clientID,
+	out = startDaemon(t, "CA public key:", b.bin, append([]string{"ca", "--key", key, "--issuer", issuer, "--client-id", clientID,
 		"--listen", "127.0.0.1:0", "--cert-out", tlsFile}, extra...)...)
-	return field(out.String(), "CA mendengar di "), tlsFile, key + ".pub", out
+	return field(out.String(), "CA listening on "), tlsFile, key + ".pub", out
 }
 
 // login menjalankan `ssh35 login` dan memainkan peran pengguna di browser.
@@ -202,11 +202,11 @@ func TestSSO_FR401_DeviceAndPKCELoginThenAccessWithoutStaticKeys(t *testing.T) {
 	audit := filepath.Join(e.dir, "audit.log")
 	// node TANPA authorized_keys: hanya percaya CA
 	srv := startDaemon(t, "Device ID:", e.bin, "server", "--listen", "127.0.0.1:0", "--host-key", e.host, "--trusted-ca", e.caPub, "--audit-log", audit)
-	addr := field(srv.String(), "SSH3.5 mendengar di udp/")
+	addr := field(srv.String(), "SSH3.5 listening on udp/")
 	for _, flow := range []string{"device", "pkce"} {
 		key := filepath.Join(e.dir, flow, "id")
 		out, code := login(t, e.bin, e.loginArgs(flow, key), browse(t))
-		if code != 0 || !strings.Contains(out, "login sebagai adi@example.test") {
+		if code != 0 || !strings.Contains(out, "logged in as adi@example.test") {
 			t.Fatalf("%s: %d %s", flow, code, out)
 		}
 		o, er, c := sh(t, e.bin, "connect", "-i", key, "--pins", filepath.Join(e.dir, flow+".json"), "--host-id", e.hostID, addr, "echo", "sso-"+flow)
@@ -218,7 +218,7 @@ func TestSSO_FR401_DeviceAndPKCELoginThenAccessWithoutStaticKeys(t *testing.T) {
 	if !strings.Contains(string(log), `"user":"adi@example.test"`) || !strings.Contains(string(log), `"auth":"cert"`) {
 		t.Fatalf("audit harus memuat identitas SSO: %s", log)
 	}
-	// kunci statis yang tidak bersertifikat ditolak
+	// kunci statis yang tidak bercertificate refused
 	if _, _, c := sh(t, e.bin, "connect", "-i", e.user, "--pins", filepath.Join(e.dir, "s.json"), "--host-id", e.hostID, addr, "echo", "x"); c == 0 {
 		t.Fatal("tanpa sertifikat harus ditolak")
 	}
@@ -231,7 +231,7 @@ func TestSSO_FR401_DeviceAndPKCELoginThenAccessWithoutStaticKeys(t *testing.T) {
 		t.Fatal(out)
 	}
 	_, er, c := sh(t, e.bin, "connect", "-i", key, "--pins", filepath.Join(e.dir, "r.json"), "--host-id", e.hostID, addr, "echo", "x")
-	if c == 0 || !strings.Contains(er, "sertifikat ditolak") {
+	if c == 0 || !strings.Contains(er, "certificate refused") {
 		t.Fatalf("CA asing: %d %s", c, er)
 	}
 }
@@ -243,8 +243,8 @@ func TestSSO_FR404_PolicyRejectsAccounts(t *testing.T) {
 		set  func()
 		want string
 	}{
-		{"domain lain", func() { e.idp.email, e.idp.verified = "x@evil.test", true }, "tidak diizinkan"},
-		{"email belum diverifikasi", func() { e.idp.email, e.idp.verified = "adi@example.test", false }, "tidak diizinkan"},
+		{"domain lain", func() { e.idp.email, e.idp.verified = "x@evil.test", true }, "is not allowed"},
+		{"email belum diverifikasi", func() { e.idp.email, e.idp.verified = "adi@example.test", false }, "is not allowed"},
 		{"pengguna menolak", func() { e.idp.deny = true }, "access_denied"},
 	}
 	for _, c := range cases {
@@ -266,9 +266,9 @@ func TestSSO_FR405_CapsAndRelayListWithCert(t *testing.T) {
 	e := setupSSO(t)
 	capURL, capTLS, capPub, _ := startCA(t, e.bins, e.idp.srv.URL, "ssh35-cli", "--allow-email", "adi@example.test", "--caps", "direct-tcpip")
 	cert := filepath.Join(e.dir, "relay.pem")
-	rout := startDaemon(t, "sertifikat:", e.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--allow-any-agent", "--trusted-ca", capPub)
-	raddr := field(rout.String(), "relay mendengar di udp/")
-	startDaemon(t, "agent terdaftar di", e.bin, "agent", "--relay", raddr, "--relay-ca", cert, "--name", "db1", "--host-key", e.host, "--trusted-ca", capPub)
+	rout := startDaemon(t, "certificate:", e.bin, "relay", "--listen", "127.0.0.1:0", "--cert-out", cert, "--allow-any-agent", "--trusted-ca", capPub)
+	raddr := field(rout.String(), "relay listening on udp/")
+	startDaemon(t, "agent registered with", e.bin, "agent", "--relay", raddr, "--relay-ca", cert, "--name", "db1", "--host-key", e.host, "--trusted-ca", capPub)
 	e2 := e
 	e2.caURL, e2.caTLS = capURL, capTLS
 	key := filepath.Join(e.dir, "c", "id")
@@ -292,7 +292,7 @@ func TestSSO_FR405_CapsAndRelayListWithCert(t *testing.T) {
 func TestSSO_CARequiresExplicitPolicy(t *testing.T) {
 	bin := buildBinary(t)
 	_, e, c := sh(t, bin, "ca")
-	if c != 2 || !strings.Contains(e, "konfigurasi eksplisit") {
+	if c != 2 || !strings.Contains(e, "explicit configuration") {
 		t.Fatalf("%d %s", c, e)
 	}
 }
@@ -311,12 +311,12 @@ func TestSSO_LoginAndCAFromConfigFile(t *testing.T) {
 		t.Fatal(e)
 	}
 	caConf := write("ca.yaml", "issuer: "+idp.srv.URL+"\nclient-id: ssh35-cli\nkey: ca\ncert-out: ca-tls.pem\nlisten: 127.0.0.1:0\nallow-domain: [example.test]\n")
-	out := startDaemon(t, "kunci publik CA:", b.bin, "ca", "--config", caConf)
-	conf := write("login.yaml", "issuer: "+idp.srv.URL+"\nclient-id: ssh35-cli\nca-url: "+field(out.String(), "CA mendengar di ")+
+	out := startDaemon(t, "CA public key:", b.bin, "ca", "--config", caConf)
+	conf := write("login.yaml", "issuer: "+idp.srv.URL+"\nclient-id: ssh35-cli\nca-url: "+field(out.String(), "CA listening on ")+
 		"\nca-cert: ca-tls.pem\nflow: pkce\nno-browser: true\nout: sso/id\n")
 
 	got, code := login(t, b.bin, []string{"--config", conf}, browse(t))
-	if code != 0 || !strings.Contains(got, "login sebagai adi@example.test") {
+	if code != 0 || !strings.Contains(got, "logged in as adi@example.test") {
 		t.Fatal(code, got)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "sso", "id.cert")); err != nil {

@@ -59,14 +59,14 @@ func (c *Cert) Marshal() []byte { b, _ := json.Marshal(c); return b }
 // Parse mengurai sertifikat (dengan batas ukuran).
 func Parse(b []byte) (*Cert, error) {
 	if len(b) > 64*1024 {
-		return nil, errors.New("ca: sertifikat terlalu besar")
+		return nil, errors.New("ca: certificate too large")
 	}
 	var c Cert
 	if err := json.Unmarshal(b, &c); err != nil {
-		return nil, fmt.Errorf("ca: sertifikat tidak valid: %w", err)
+		return nil, fmt.Errorf("ca: invalid certificate: %w", err)
 	}
 	if c.Version != 0 {
-		return nil, errors.New("ca: versi sertifikat tidak didukung")
+		return nil, errors.New("ca: unsupported certificate version")
 	}
 	return &c, nil
 }
@@ -85,13 +85,13 @@ func (c *Cert) Capability() core.Capability {
 func (c *Cert) Verify(trusted []*identity.PublicKey, now time.Time, key *identity.PublicKey) error {
 	t0, t1 := time.Unix(c.NotBefore, 0), time.Unix(c.NotAfter, 0)
 	if t1.Sub(t0) > MaxLifetime {
-		return fmt.Errorf("ca: umur sertifikat %v melebihi batas %v", t1.Sub(t0), MaxLifetime)
+		return fmt.Errorf("ca: certificate lifetime %v exceeds the limit %v", t1.Sub(t0), MaxLifetime)
 	}
 	if now.Before(t0) || now.After(t1) {
-		return errors.New("ca: sertifikat di luar masa berlaku")
+		return errors.New("ca: certificate outside its validity period")
 	}
 	if c.KeyID != key.DeviceID() {
-		return errors.New("ca: sertifikat bukan untuk kunci ini")
+		return errors.New("ca: certificate is not for this key")
 	}
 	ok := false
 	for _, ca := range trusted {
@@ -101,7 +101,7 @@ func (c *Cert) Verify(trusted []*identity.PublicKey, now time.Time, key *identit
 		}
 	}
 	if !ok {
-		return errors.New("ca: tanda tangan bukan dari CA tepercaya")
+		return errors.New("ca: signature is not from a trusted CA")
 	}
 	return nil
 }
@@ -145,7 +145,7 @@ func (c *CA) authorize(ctx context.Context, token string) (*sso.Claims, []string
 	}
 	pr, cp, err := c.Policy(cl)
 	if err != nil {
-		return nil, nil, core.Capability{}, fmt.Errorf("ca: kebijakan menolak: %w", err)
+		return nil, nil, core.Capability{}, fmt.Errorf("ca: policy refused: %w", err)
 	}
 	return cl, pr, cp, nil
 }
@@ -179,7 +179,7 @@ func (c *CA) Issue(ctx context.Context, token string, key *identity.PublicKey, r
 // IssueSSH menerbitkan sertifikat OpenSSH untuk klien SSH2 (kunci klasik).
 func (c *CA) IssueSSH(ctx context.Context, token string, pub ssh.PublicKey, reqTTL time.Duration) (*ssh.Certificate, error) {
 	if c.SSHSigner == nil {
-		return nil, errors.New("ca: SSHSigner tidak dikonfigurasi")
+		return nil, errors.New("ca: SSHSigner is not configured")
 	}
 	cl, pr, cp, err := c.authorize(ctx, token)
 	if err != nil {

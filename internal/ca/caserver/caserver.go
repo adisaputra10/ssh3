@@ -35,7 +35,7 @@ type Response struct {
 	Error       string `json:"error,omitempty"`
 }
 
-// Rules adalah kebijakan akses; minimal satu daftar harus terisi (tidak ada "izinkan semua").
+// Rules adalah kebijakan akses; minimal satu daftar harus terisi (tidak ada "allow all").
 type Rules struct {
 	Emails  []string
 	Domains []string
@@ -47,7 +47,7 @@ type Rules struct {
 // Policy membuat ca.Policy dari aturan (FR-404).
 func (r Rules) Policy() (ca.Policy, error) {
 	if len(r.Emails)+len(r.Domains)+len(r.Groups) == 0 {
-		return nil, errors.New("caserver: kebijakan kosong; tentukan email, domain, atau grup yang diizinkan")
+		return nil, errors.New("caserver: empty policy; specify the allowed emails, domains, or groups")
 	}
 	return func(c *sso.Claims) ([]string, core.Capability, error) {
 		allowed := slices.ContainsFunc(c.Groups, func(g string) bool { return slices.Contains(r.Groups, g) })
@@ -60,7 +60,7 @@ func (r Rules) Policy() (ca.Policy, error) {
 			allowed = allowed || slices.ContainsFunc(r.Emails, eq(email)) || slices.ContainsFunc(r.Domains, eq(domain))
 		}
 		if !allowed {
-			return nil, core.Capability{}, errors.New("akun ini tidak diizinkan")
+			return nil, core.Capability{}, errors.New("this account is not allowed")
 		}
 		name := c.Subject
 		if c.Email != "" && c.EmailVerified {
@@ -82,17 +82,17 @@ func Handler(c *ca.CA, audit func(user, keyID string, err error)) http.Handler {
 		}
 		var req Request
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil {
-			reply(400, Response{Error: "permintaan tidak valid"})
+			reply(400, Response{Error: "invalid request"})
 			return
 		}
 		raw, err := base64.StdEncoding.DecodeString(req.PublicKey)
 		if err != nil {
-			reply(400, Response{Error: "kunci publik tidak valid"})
+			reply(400, Response{Error: "invalid public key"})
 			return
 		}
 		pub, err := identity.ParsePublic(raw)
 		if err != nil {
-			reply(400, Response{Error: "kunci publik tidak valid"})
+			reply(400, Response{Error: "invalid public key"})
 			return
 		}
 		cert, err := c.Issue(r.Context(), req.Token, pub, time.Duration(req.TTL)*time.Second)

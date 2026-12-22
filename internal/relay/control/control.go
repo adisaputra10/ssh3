@@ -499,9 +499,9 @@ func hello(ctx context.Context, relayAddr string, tlsCfg *tls.Config, key *ident
 	}
 	if resp.StatusCode != 200 {
 		if resp.StatusCode == 401 && proto == ProtoAgent {
-			return fail(fmt.Errorf("relay menolak: token salah atau belum diisi (relay-token)"))
+			return fail(fmt.Errorf("relay refused: wrong or missing token (relay-token)"))
 		}
-		return fail(fmt.Errorf("relay menolak: %s", resp.Status))
+		return fail(fmt.Errorf("relay refused: %s", resp.Status))
 	}
 	return qc, rs, resp.Header, nil
 }
@@ -539,7 +539,7 @@ func (a *Agent) Run(ctx context.Context, relayAddr string, serve func(net.Packet
 		vc, qc, rs, err := a.connect(cx, relayAddr)
 		cancel()
 		if err != nil {
-			logf("relay %s belum bisa dihubungi: %v", relayAddr, err)
+			logf("relay %s cannot be reached yet: %v", relayAddr, err)
 			select {
 			case <-ctx.Done():
 				return
@@ -549,7 +549,7 @@ func (a *Agent) Run(ctx context.Context, relayAddr string, serve func(net.Packet
 			continue
 		}
 		backoff = 500 * time.Millisecond
-		logf("terdaftar di %s", relayAddr)
+		logf("registered with %s", relayAddr)
 		go func() { _ = serve(vc) }()
 		go a.sendLogs(qc.Context(), rs)
 		select {
@@ -558,7 +558,7 @@ func (a *Agent) Run(ctx context.Context, relayAddr string, serve func(net.Packet
 			_ = vc.Close()
 			return
 		case <-qc.Context().Done():
-			logf("koneksi ke %s putus; menyambung ulang", relayAddr)
+			logf("connection to %s lost; reconnecting", relayAddr)
 			_ = vc.Close()
 		}
 	}
@@ -599,7 +599,7 @@ func DialViaRelay(ctx context.Context, relayAddr string, relayTLS *tls.Config, t
 	conn, resp, err := tr.Dial(rq)
 	if err != nil {
 		if resp != nil && resp.StatusCode == 404 {
-			return nil, nil, fmt.Errorf("relay: agent %s tidak terdaftar", deviceID)
+			return nil, nil, fmt.Errorf("relay: agent %s is not registered", deviceID)
 		}
 		return nil, nil, err
 	}

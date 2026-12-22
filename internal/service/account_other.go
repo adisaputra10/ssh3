@@ -12,10 +12,10 @@ func CanSwitchUser() bool { return false }
 
 // LookupAccount tidak didukung.
 func LookupAccount(string) (*Account, error) {
-	return nil, errors.New("pemilihan user tidak didukung di platform ini")
+	return nil, errors.New("user selection is not supported on this platform")
 }
 
-func checkOwned(string, uint32) error { return errors.New("tidak didukung") }
+func checkOwned(string, uint32) error { return errors.New("not supported") }
 
 func runAs(*exec.Cmd, *Account) {}
 

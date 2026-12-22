@@ -78,7 +78,7 @@ func (s *Store) Set(host string, e Entry) error {
 		return err
 	}
 	if old, ok := s.m[host]; ok && old.Proto == "ssh35" && e.Proto != "ssh35" {
-		return errors.New("pinstore: pin ssh35 tidak boleh diganti ke protokol lebih lemah; gunakan Forget")
+		return errors.New("pinstore: an ssh35 pin must not be replaced by a weaker protocol; use Forget")
 	}
 	if e.FirstSeen.IsZero() {
 		e.FirstSeen = time.Now().UTC()

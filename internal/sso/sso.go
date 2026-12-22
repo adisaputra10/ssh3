@@ -55,20 +55,20 @@ func (v *Verifier) now() time.Time {
 func (v *Verifier) Verify(ctx context.Context, token string) (*Claims, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
-		return nil, errors.New("sso: token bukan JWT")
+		return nil, errors.New("sso: the token is not a JWT")
 	}
 	hb, err1 := base64.RawURLEncoding.DecodeString(parts[0])
 	pb, err2 := base64.RawURLEncoding.DecodeString(parts[1])
 	sig, err3 := base64.RawURLEncoding.DecodeString(parts[2])
 	if err1 != nil || err2 != nil || err3 != nil {
-		return nil, errors.New("sso: encoding token tidak valid")
+		return nil, errors.New("sso: invalid token encoding")
 	}
 	var h struct{ Alg, Kid string }
 	if err := json.Unmarshal(hb, &h); err != nil {
-		return nil, errors.New("sso: header tidak valid")
+		return nil, errors.New("sso: invalid header")
 	}
 	if h.Alg != "RS256" { // tolak none/HS256 (serangan algorithm-confusion)
-		return nil, fmt.Errorf("sso: algoritma %q tidak diizinkan", h.Alg)
+		return nil, fmt.Errorf("sso: algorithm %q is not allowed", h.Alg)
 	}
 	key, err := v.key(ctx, h.Kid)
 	if err != nil {
@@ -76,7 +76,7 @@ func (v *Verifier) Verify(ctx context.Context, token string) (*Claims, error) {
 	}
 	sum := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
 	if err := rsa.VerifyPKCS1v15(key, crypto.SHA256, sum[:], sig); err != nil {
-		return nil, errors.New("sso: tanda tangan token tidak valid")
+		return nil, errors.New("sso: invalid token signature")
 	}
 	var c struct {
 		Iss    string          `json:"iss"`
@@ -89,13 +89,13 @@ func (v *Verifier) Verify(ctx context.Context, token string) (*Claims, error) {
 		Nbf    int64           `json:"nbf"`
 	}
 	if err := json.Unmarshal(pb, &c); err != nil {
-		return nil, errors.New("sso: klaim tidak valid")
+		return nil, errors.New("sso: invalid claims")
 	}
 	if c.Iss != v.Issuer {
-		return nil, fmt.Errorf("sso: issuer %q tidak dipercaya", c.Iss)
+		return nil, fmt.Errorf("sso: issuer %q is not trusted", c.Iss)
 	}
 	if !audMatches(c.Aud, v.Audience) {
-		return nil, errors.New("sso: audience tidak cocok")
+		return nil, errors.New("sso: audience mismatch")
 	}
 	skew := v.Skew
 	if skew == 0 {
@@ -103,13 +103,13 @@ func (v *Verifier) Verify(ctx context.Context, token string) (*Claims, error) {
 	}
 	now := v.now()
 	if c.Exp == 0 || now.After(time.Unix(c.Exp, 0).Add(skew)) {
-		return nil, errors.New("sso: token kedaluwarsa")
+		return nil, errors.New("sso: the token has expired")
 	}
 	if c.Nbf != 0 && now.Before(time.Unix(c.Nbf, 0).Add(-skew)) {
-		return nil, errors.New("sso: token belum berlaku")
+		return nil, errors.New("sso: the token is not valid yet")
 	}
 	if c.Sub == "" {
-		return nil, errors.New("sso: tanpa subject")
+		return nil, errors.New("sso: no subject")
 	}
 	return &Claims{Subject: c.Sub, Email: c.Email, EmailVerified: c.EmailV, Groups: c.Groups, Expires: time.Unix(c.Exp, 0)}, nil
 }
@@ -143,7 +143,7 @@ func (v *Verifier) key(ctx context.Context, kid string) (*rsa.PublicKey, error) 
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if k = v.keys[kid]; k == nil {
-		return nil, fmt.Errorf("sso: kid %q tidak dikenal", kid)
+		return nil, fmt.Errorf("sso: unknown kid %q", kid)
 	}
 	return k, nil
 }

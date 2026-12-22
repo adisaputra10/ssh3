@@ -74,7 +74,7 @@ func (a *Agent) sendLogs(ctx context.Context, w io.Writer) {
 			return
 		case r := <-a.logs():
 			if n := a.dropped.Swap(0); n > 0 {
-				_ = enc.Encode(LogRecord{Time: time.Now(), Event: "lost", Detail: itoa(n) + " catatan hilang saat relay tidak terjangkau"})
+				_ = enc.Encode(LogRecord{Time: time.Now(), Event: "lost", Detail: itoa(n) + " records lost while the relay was unreachable"})
 			}
 			if err := enc.Encode(r); err != nil {
 				a.requeue(r) // dikirim lagi setelah tersambung ulang

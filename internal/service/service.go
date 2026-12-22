@@ -65,7 +65,7 @@ type Engine struct {
 }
 
 // ErrDenied dikembalikan bila kebijakan atau capability menolak permintaan.
-var ErrDenied = errors.New("service: ditolak")
+var ErrDenied = errors.New("service: refused")
 
 // Serve menjalankan satu permintaan sampai selesai dan mengembalikan exit status.
 func (e *Engine) Serve(ctx context.Context, p Principal, req Request, s Stream) (exit uint32, err error) {
@@ -96,12 +96,12 @@ func (e *Engine) serve(ctx context.Context, p Principal, req Request, s Stream) 
 		switch req.Type {
 		case "exec":
 			if e.Exec == nil {
-				return 1, fmt.Errorf("%w: exec nonaktif", ErrDenied)
+				return 1, fmt.Errorf("%w: exec is disabled", ErrDenied)
 			}
 			return e.Exec(ctx, req.Command, s, s, s.Stderr())
 		case "shell":
 			if e.Shell == nil {
-				return 1, fmt.Errorf("%w: shell nonaktif", ErrDenied)
+				return 1, fmt.Errorf("%w: shell is disabled", ErrDenied)
 			}
 			return e.Shell(ctx, req.Command, s, s)
 		case "subsystem":
@@ -122,7 +122,7 @@ func (e *Engine) serve(ctx context.Context, p Principal, req Request, s Stream) 
 		return 1, fmt.Errorf("%w: tipe %q", ErrDenied, req.Type)
 	case core.KindDirectTCPIP:
 		if e.Dial == nil {
-			return 1, fmt.Errorf("%w: forward nonaktif", ErrDenied)
+			return 1, fmt.Errorf("%w: forwarding is disabled", ErrDenied)
 		}
 		c, err := e.Dial(ctx, "tcp", req.Dest)
 		if err != nil {

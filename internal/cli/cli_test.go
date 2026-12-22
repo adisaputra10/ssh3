@@ -39,7 +39,7 @@ func TestFR101_ServerRoleInactiveWithoutConfig(t *testing.T) {
 	if code := Main([]string{"ssh35", "server"}, &out, &errb); code == 0 {
 		t.Fatal("peran server tanpa konfigurasi tidak boleh sukses/membuka port")
 	}
-	if !bytes.Contains(errb.Bytes(), []byte("konfigurasi eksplisit")) {
+	if !bytes.Contains(errb.Bytes(), []byte("explicit configuration")) {
 		t.Fatalf("pesan: %s", errb.String())
 	}
 }

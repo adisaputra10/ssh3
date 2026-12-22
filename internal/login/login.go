@@ -47,7 +47,7 @@ func SecureURL(raw string) error {
 	if u.Scheme == "http" && (h == "localhost" || net.ParseIP(h).IsLoopback()) {
 		return nil
 	}
-	return fmt.Errorf("login: %q harus https", raw)
+	return fmt.Errorf("login: %q must be https", raw)
 }
 
 func client(c *http.Client) *http.Client {
@@ -79,7 +79,7 @@ func Discover(ctx context.Context, hc *http.Client, issuer string) (*Provider, e
 		return nil, fmt.Errorf("login: discovery: %w", err)
 	}
 	if p.Issuer != issuer {
-		return nil, fmt.Errorf("login: issuer discovery %q tidak sama dengan %q", p.Issuer, issuer)
+		return nil, fmt.Errorf("login: issuer discovery %q does not match %q", p.Issuer, issuer)
 	}
 	for _, u := range []string{p.AuthURL, p.TokenURL, p.JWKSURL, p.DeviceURL} {
 		if u != "" {
@@ -136,7 +136,7 @@ func (o Options) post(ctx context.Context, endpoint string, form url.Values, out
 	}
 	defer resp.Body.Close()
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out); err != nil {
-		return resp.StatusCode, fmt.Errorf("login: jawaban IdP tidak valid (%s)", resp.Status)
+		return resp.StatusCode, fmt.Errorf("login: invalid IdP response (%s)", resp.Status)
 	}
 	return resp.StatusCode, nil
 }
@@ -144,7 +144,7 @@ func (o Options) post(ctx context.Context, endpoint string, form url.Values, out
 // Device menjalankan OAuth 2.0 Device Authorization Grant (RFC 8628) dan mengembalikan ID token.
 func Device(ctx context.Context, o Options) (string, error) {
 	if o.Provider.DeviceURL == "" {
-		return "", errors.New("login: IdP tidak mendukung device flow; pakai --flow pkce")
+		return "", errors.New("login: the IdP does not support the device flow; use --flow pkce")
 	}
 	var d struct {
 		DeviceCode  string `json:"device_code"`
@@ -159,11 +159,11 @@ func Device(ctx context.Context, o Options) (string, error) {
 		return "", err
 	}
 	if d.Error != "" || d.DeviceCode == "" {
-		return "", fmt.Errorf("login: IdP menolak device flow: %s", d.Error)
+		return "", fmt.Errorf("login: the IdP refused the device flow: %s", d.Error)
 	}
-	o.Prompt("Buka %s lalu masukkan kode %s", d.URI, d.UserCode)
+	o.Prompt("Open %s and enter the code %s", d.URI, d.UserCode)
 	if d.URIComplete != "" {
-		o.Prompt("atau buka langsung: %s", d.URIComplete)
+		o.Prompt("or open directly: %s", d.URIComplete)
 	}
 	interval := time.Duration(max(d.Interval, 5)) * time.Second
 	if o.PollInterval > 0 {
@@ -178,7 +178,7 @@ func Device(ctx context.Context, o Options) (string, error) {
 	for {
 		select {
 		case <-ctx.Done():
-			return "", errors.New("login: waktu habis menunggu persetujuan")
+			return "", errors.New("login: timed out waiting for approval")
 		case <-time.After(interval):
 		}
 		var t tokenResp
@@ -188,7 +188,7 @@ func Device(ctx context.Context, o Options) (string, error) {
 		switch t.Error {
 		case "":
 			if t.IDToken == "" {
-				return "", errors.New("login: IdP tidak mengirim id_token (scope openid?)")
+				return "", errors.New("login: the IdP did not send an id_token (openid scope?)")
 			}
 			return t.IDToken, nil
 		case "authorization_pending":
@@ -233,11 +233,11 @@ func PKCE(ctx context.Context, o Options) (string, error) {
 	srv := &http.Server{ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Permintaan tanpa state yang benar diabaikan (halaman lain tidak bisa menyuntik kode).
 		if r.URL.Path != "/callback" || r.URL.Query().Get("state") != state {
-			http.Error(w, "permintaan tidak dikenal", http.StatusBadRequest)
+			http.Error(w, "unknown request", http.StatusBadRequest)
 			return
 		}
 		res := result{code: r.URL.Query().Get("code"), err: r.URL.Query().Get("error")}
-		fmt.Fprintln(w, "Login selesai. Silakan kembali ke terminal.")
+		fmt.Fprintln(w, "Login complete. You can return to the terminal.")
 		select {
 		case got <- res:
 		default:
@@ -249,10 +249,10 @@ func PKCE(ctx context.Context, o Options) (string, error) {
 		defer cancel()
 		_ = srv.Shutdown(cx)
 	}()
-	o.Prompt("Buka URL ini untuk login:\n%s", u.String())
+	o.Prompt("Open this URL to log in:\n%s", u.String())
 	if o.OpenBrowser != nil {
 		if err := o.OpenBrowser(u.String()); err != nil {
-			o.Prompt("(browser tidak bisa dibuka otomatis: %v)", err)
+			o.Prompt("(the browser could not be opened automatically: %v)", err)
 		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
@@ -261,10 +261,10 @@ func PKCE(ctx context.Context, o Options) (string, error) {
 	select {
 	case res = <-got:
 	case <-ctx.Done():
-		return "", errors.New("login: waktu habis menunggu redirect")
+		return "", errors.New("login: timed out waiting for the redirect")
 	}
 	if res.err != "" || res.code == "" {
-		return "", fmt.Errorf("login: IdP menolak: %s", res.err)
+		return "", fmt.Errorf("login: the IdP refused: %s", res.err)
 	}
 	var t tokenResp
 	if _, err := o.post(ctx, o.Provider.TokenURL, url.Values{"grant_type": {"authorization_code"}, "code": {res.code},
@@ -272,10 +272,10 @@ func PKCE(ctx context.Context, o Options) (string, error) {
 		return "", err
 	}
 	if t.Error != "" || t.IDToken == "" {
-		return "", fmt.Errorf("login: penukaran kode gagal: %s %s", t.Error, t.Desc)
+		return "", fmt.Errorf("login: code exchange failed: %s %s", t.Error, t.Desc)
 	}
 	if nonceOf(t.IDToken) != nonce {
-		return "", errors.New("login: nonce token tidak cocok")
+		return "", errors.New("login: token nonce mismatch")
 	}
 	return t.IDToken, nil
 }
@@ -315,10 +315,10 @@ func Certificate(ctx context.Context, hc *http.Client, caURL, token string, key 
 	defer resp.Body.Close()
 	var r caserver.Response
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&r); err != nil {
-		return nil, fmt.Errorf("login: jawaban CA tidak valid (%s)", resp.Status)
+		return nil, fmt.Errorf("login: invalid CA response (%s)", resp.Status)
 	}
 	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("login: CA menolak: %s", r.Error)
+		return nil, fmt.Errorf("login: the CA refused: %s", r.Error)
 	}
 	raw, err := base64.StdEncoding.DecodeString(r.Certificate)
 	if err != nil {
@@ -329,7 +329,7 @@ func Certificate(ctx context.Context, hc *http.Client, caURL, token string, key 
 		return nil, err
 	}
 	if cert.KeyID != key.Public().DeviceID() {
-		return nil, errors.New("login: CA mengirim sertifikat untuk kunci lain")
+		return nil, errors.New("login: the CA sent a certificate for another key")
 	}
 	return cert, nil
 }

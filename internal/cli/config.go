@@ -64,7 +64,7 @@ func applyConfig(fs *flag.FlagSet, path string, extra map[string]*string) error 
 			continue
 		}
 		if key == "config" || fs.Lookup(key) == nil {
-			return usagef("config %s: kunci tidak dikenal %q", path, key)
+			return usagef("config %s: unknown key %q", path, key)
 		}
 		if given[key] {
 			continue
@@ -89,11 +89,11 @@ func scalar(v any, sep string) (string, error) {
 		for i, e := range x {
 			s, ok := e.(string)
 			if !ok {
-				return "", errors.New("isi daftar harus teks")
+				return "", errors.New("list items must be text")
 			}
 			parts[i] = s
 		}
 		return strings.Join(parts, sep), nil
 	}
-	return "", errors.New("harus teks, angka, boolean, atau daftar")
+	return "", errors.New("must be text, a number, a boolean, or a list")
 }

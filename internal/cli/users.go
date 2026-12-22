@@ -14,7 +14,7 @@ import (
 	"github.com/adisaputra10/ssh3/internal/service"
 )
 
-var errUser = errors.New("tidak diizinkan sebagai user ini")
+var errUser = errors.New("not allowed as this user")
 
 // userPolicy35: server root menjalankan sesi sebagai user yang diminta bila kunci ada di daftar
 // pusat (pemegangnya sudah setara root) atau di ~/.ssh/authorized_keys user itu. Sertifikat SSO

@@ -27,7 +27,7 @@ func LookupAccount(name string) (*Account, error) {
 	gid, err2 := strconv.ParseUint(u.Gid, 10, 32)
 	ids, err3 := u.GroupIds()
 	if err1 != nil || err2 != nil || err3 != nil {
-		return nil, fmt.Errorf("akun %s tidak bisa dibaca", name)
+		return nil, fmt.Errorf("account %s cannot be read", name)
 	}
 	a := &Account{Name: u.Username, Home: u.HomeDir, Shell: loginShell(u.Username), UID: uint32(uid), GID: uint32(gid)}
 	for _, id := range ids {
@@ -71,7 +71,7 @@ func checkOwned(path string, uid uint32) error {
 	}
 	sys, ok := st.Sys().(*syscall.Stat_t)
 	if !ok || (sys.Uid != 0 && sys.Uid != uid) || st.Mode().Perm()&0o022 != 0 {
-		return fmt.Errorf("izin %s terlalu longgar", path)
+		return fmt.Errorf("permissions on %s are too loose", path)
 	}
 	return nil
 }

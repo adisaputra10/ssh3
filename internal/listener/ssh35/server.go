@@ -83,7 +83,7 @@ type Server struct {
 // New membuat server.
 func New(cfg Config) (*Server, error) {
 	if cfg.TLS == nil || cfg.HostKey == nil || (cfg.Authorize == nil && len(cfg.TrustedCAs) == 0) || cfg.Engine == nil {
-		return nil, errors.New("ssh35: TLS, HostKey, Authorize, Engine wajib")
+		return nil, errors.New("ssh35: TLS, HostKey, Authorize, Engine are required")
 	}
 	if cfg.ResumeTTL == 0 {
 		cfg.ResumeTTL = 8 * time.Hour
@@ -186,7 +186,7 @@ func popExtra(profile, version string) []byte { return []byte("ssh35|" + version
 func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	t0 := time.Now()
 	if r.Header.Get(wire.HVersion) != wire.Version {
-		s.fail(w, 400, core.CodeVersionUnsupported, "versi", "version")
+		s.fail(w, 400, core.CodeVersionUnsupported, "version", "version")
 		return
 	}
 	st := r.TLS
@@ -223,7 +223,7 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	extra := popExtra(r.Header.Get(wire.HProfile), wire.Version)
 	if err != nil || pub.Verify(identity.RoleClient, exp, extra, popRaw) != nil {
 		s.auth("pop", "denied")
-		s.fail(w, 401, core.CodeAuthFailed, "bukti kepemilikan tidak valid", "auth")
+		s.fail(w, 401, core.CodeAuthFailed, "invalid proof of possession", "auth")
 		return
 	}
 	var pr service.Principal
@@ -244,7 +244,7 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			s.auth("cert", "denied")
-			s.fail(w, 403, core.CodeAuthFailed, "sertifikat ditolak: "+err.Error(), "auth")
+			s.fail(w, 403, core.CodeAuthFailed, "certificate refused: "+err.Error(), "auth")
 			return
 		}
 		pr = service.Principal{Name: cert.Subject, Source: "cert", Cap: cert.Capability()}
@@ -253,26 +253,26 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	} else {
 		if s.cfg.Authorize == nil {
 			s.auth("ssh35-id", "denied")
-			s.fail(w, 403, core.CodeAuthFailed, "sertifikat diperlukan", "auth")
+			s.fail(w, 403, core.CodeAuthFailed, "certificate required", "auth")
 			return
 		}
 		pr, err = s.cfg.Authorize(pub)
 		allowed = err == nil
 		if !allowed && (user == "" || s.cfg.Account == nil) {
 			s.auth("ssh35-id", "denied")
-			s.fail(w, 403, core.CodeAuthFailed, "tidak diizinkan", "auth")
+			s.fail(w, 403, core.CodeAuthFailed, "not allowed", "auth")
 			return
 		}
 	}
 	if user != "" {
 		if s.cfg.Account == nil {
-			s.fail(w, 403, core.CodeAuthFailed, "server tidak mendukung pemilihan user", "auth")
+			s.fail(w, 403, core.CodeAuthFailed, "the server does not support user selection", "auth")
 			return
 		}
 		pr, err = s.cfg.Account(user, pub, pr, allowed)
 		if err != nil {
 			s.auth("user", "denied")
-			s.fail(w, 403, core.CodeAuthFailed, "tidak diizinkan sebagai user ini", "auth")
+			s.fail(w, 403, core.CodeAuthFailed, "not allowed as this user", "auth")
 			return
 		}
 	}
@@ -288,7 +288,7 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 		x = s.lookupTicket(ticket)
 		if x == nil || x.owner != pub.DeviceID() || x.user != user {
 			s.count("resume", "expired")
-			s.fail(w, 403, core.CodeResumeExpired, "sesi tidak ada atau kedaluwarsa", "resume")
+			s.fail(w, 403, core.CodeResumeExpired, "session does not exist or has expired", "resume")
 			return
 		}
 		resumed = true
@@ -301,7 +301,7 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		if len(s.sessions) >= s.cfg.MaxSessions {
 			s.mu.Unlock()
-			s.fail(w, 503, core.CodeResourceLimit, "terlalu banyak sesi", "resource")
+			s.fail(w, 503, core.CodeResourceLimit, "too many sessions", "resource")
 			return
 		}
 		x = newSess(s, pub.DeviceID(), pr)
@@ -490,7 +490,7 @@ func (s *Server) lookupConn(r *http.Request) *sess {
 func (s *Server) handleChannel(w http.ResponseWriter, r *http.Request) {
 	x := s.lookupConn(r)
 	if x == nil {
-		s.fail(w, 403, core.CodeAuthFailed, "channel tanpa sesi", "auth")
+		s.fail(w, 403, core.CodeAuthFailed, "channel without a session", "auth")
 		return
 	}
 	id, err := strconv.ParseUint(r.Header.Get(wire.HChanID), 10, 64)
@@ -521,7 +521,7 @@ func (s *Server) handleChannel(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(x.chans) >= s.cfg.MaxChannels { // FR-501
 			x.mu.Unlock()
-			s.fail(w, 503, core.CodeResourceLimit, "terlalu banyak channel", "resource")
+			s.fail(w, 503, core.CodeResourceLimit, "too many channels", "resource")
 			return
 		}
 		c = newChannel(x, id, kind, dest)

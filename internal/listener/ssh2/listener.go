@@ -52,7 +52,7 @@ type Server struct {
 // New membuat server.
 func New(cfg Config) (*Server, error) {
 	if len(cfg.HostKeys) == 0 || cfg.Engine == nil {
-		return nil, errors.New("ssh2: host key dan engine wajib")
+		return nil, errors.New("ssh2: host key and engine are required")
 	}
 	s := &Server{cfg: cfg, done: make(chan struct{})}
 	sc := &ssh.ServerConfig{}
@@ -95,7 +95,7 @@ func New(cfg Config) (*Server, error) {
 			return &ssh.Permissions{Extensions: core.CapabilityExtensions(capab), CriticalOptions: map[string]string{"source": "cert"}}, nil
 		}
 		if cfg.Authorize == nil {
-			return nil, errors.New("ssh2: kunci tidak dikenal")
+			return nil, errors.New("ssh2: unknown key")
 		}
 		p, err := cfg.Authorize(c.User(), key)
 		if err != nil {
@@ -215,7 +215,7 @@ func (s *Server) handle(nc net.Conn) {
 				_, _ = s.cfg.Engine.Serve(ctx, p, service.Request{Kind: core.KindDirectTCPIP, Dest: dest}, adapter{ch})
 			}()
 		default:
-			_ = nch.Reject(ssh.UnknownChannelType, "tidak didukung")
+			_ = nch.Reject(ssh.UnknownChannelType, "not supported")
 		}
 	}
 }

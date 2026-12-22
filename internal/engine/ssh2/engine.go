@@ -43,13 +43,13 @@ type Conn struct {
 }
 
 // ErrNoPQKEX menandai bahwa peer tidak punya KEX post-quantum.
-var ErrNoPQKEX = errors.New("ssh2: peer tanpa KEX post-quantum")
+var ErrNoPQKEX = errors.New("ssh2: peer has no post-quantum KEX")
 
 // Dial terhubung ke server SSH2. Percobaan pertama hanya menawarkan KEX PQ; bila peer tidak
 // punya dan profil mengizinkan, ulangi dengan KEX klasik dan catat peringatan + metrik (FR-208).
 func Dial(ctx context.Context, addr string, cfg Config) (*Conn, error) {
 	if cfg.HostKey == nil {
-		return nil, errors.New("ssh2: HostKey wajib (tidak ada verifikasi kunci host diam-diam)")
+		return nil, errors.New("ssh2: HostKey is required (no silent host-key verification)")
 	}
 	first, fallback := agility.SSH2KEXOffer(cfg.Profile)
 	c, err := dialOnce(ctx, addr, cfg, first)
@@ -61,7 +61,7 @@ func Dial(ctx context.Context, addr string, cfg Config) (*Conn, error) {
 		return nil, err
 	}
 	if len(fallback) == 0 {
-		return nil, fmt.Errorf("%w: profil %s menolak fallback klasik: %v", ErrNoPQKEX, cfg.Profile, err)
+		return nil, fmt.Errorf("%w: profile %s refuses a classical fallback: %v", ErrNoPQKEX, cfg.Profile, err)
 	}
 	s, rerr := agility.Registry{}.Resolve(cfg.Profile, agility.PeerCaps{Protocol: agility.SSH2, KEX: fallback})
 	if rerr != nil {

@@ -75,9 +75,9 @@ func (r *Router) Choose(ctx context.Context, network, target string, direct, rel
 	if direct != nil && !skip {
 		if err := direct(ctx); err == nil {
 			r.set(key, false)
-			return Direct, "jalur langsung berhasil", nil
+			return Direct, "direct path succeeded", nil
 		} else {
-			errs = append(errs, fmt.Errorf("langsung: %w", err))
+			errs = append(errs, fmt.Errorf("direct: %w", err))
 			r.set(key, true)
 		}
 	}
@@ -85,22 +85,22 @@ func (r *Router) Choose(ctx context.Context, network, target string, direct, rel
 		err := relay(ctx)
 		if err == nil {
 			if skip {
-				return Relay, "jaringan ini tercatat gagal langsung", nil
+				return Relay, "this network is recorded as failing direct", nil
 			}
-			return Relay, "jalur langsung gagal", nil
+			return Relay, "direct path failed", nil
 		}
 		errs = append(errs, fmt.Errorf("relay: %w", err))
 	}
 	if skip && direct != nil { // memori salah atau relay mati: coba langsung lagi
 		if err := direct(ctx); err == nil {
 			r.set(key, false)
-			return Direct, "relay gagal, jalur langsung pulih", nil
+			return Direct, "relay failed, the direct path recovered", nil
 		} else {
-			errs = append(errs, fmt.Errorf("langsung: %w", err))
+			errs = append(errs, fmt.Errorf("direct: %w", err))
 		}
 	}
 	if len(errs) == 0 {
-		return "", "", errors.New("router: tidak ada jalur")
+		return "", "", errors.New("router: no path")
 	}
 	return "", "", errors.Join(errs...)
 }

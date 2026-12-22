@@ -99,7 +99,7 @@ func Generate(kind Kind) (*Key, error) {
 		}
 		k.rsaSK = sk
 	default:
-		return nil, fmt.Errorf("identity: jenis kunci tidak dikenal %q", kind)
+		return nil, fmt.Errorf("identity: unknown key type %q", kind)
 	}
 	return k, nil
 }
@@ -160,12 +160,12 @@ func (r *reader) next(max int) []byte {
 		return nil
 	}
 	if len(r.b) < 4 {
-		r.err = errors.New("identity: data terpotong")
+		r.err = errors.New("identity: truncated data")
 		return nil
 	}
 	n := int(binary.BigEndian.Uint32(r.b))
 	if n < 0 || n > max || len(r.b)-4 < n { // batas ukuran sebelum alokasi
-		r.err = errors.New("identity: panjang field tidak valid")
+		r.err = errors.New("identity: invalid field length")
 		return nil
 	}
 	v := r.b[4 : 4+n]
@@ -176,7 +176,7 @@ func (r *reader) next(max int) []byte {
 // ParsePublic mengurai kunci publik wire.
 func ParsePublic(b []byte) (*PublicKey, error) {
 	if len(b) > 16*1024 {
-		return nil, errors.New("identity: kunci publik terlalu besar")
+		return nil, errors.New("identity: public key too large")
 	}
 	r := &reader{b: b}
 	kind := Kind(r.next(64))
@@ -185,30 +185,30 @@ func ParsePublic(b []byte) (*PublicKey, error) {
 		return nil, r.err
 	}
 	if len(r.b) != 0 {
-		return nil, errors.New("identity: sisa data setelah kunci publik")
+		return nil, errors.New("identity: trailing data after the public key")
 	}
 	p := &PublicKey{kind: kind}
 	if prm, ok := params(kind); ok {
 		pk, err := mldsa.NewPublicKey(prm, pq)
 		if err != nil {
-			return nil, fmt.Errorf("identity: ML-DSA publik: %w", err)
+			return nil, fmt.Errorf("identity: ML-DSA public key: %w", err)
 		}
 		p.pq = pk
 	}
 	switch kind {
 	case KindMLDSA65Ed25519, KindMLDSA44Ed25519, KindEd25519:
 		if len(ed) != ed25519.PublicKeySize {
-			return nil, errors.New("identity: Ed25519 publik tidak valid")
+			return nil, errors.New("identity: invalid Ed25519 public key")
 		}
 		p.ed = ed25519.PublicKey(bytes.Clone(ed))
 	case KindMLDSA65RSA3072, KindRSA3072:
 		pk, err := x509.ParsePKCS1PublicKey(rs)
 		if err != nil {
-			return nil, fmt.Errorf("identity: RSA publik: %w", err)
+			return nil, fmt.Errorf("identity: RSA public key: %w", err)
 		}
 		p.rsaPK = pk
 	default:
-		return nil, fmt.Errorf("identity: jenis tidak dikenal %q", kind)
+		return nil, fmt.Errorf("identity: unknown type %q", kind)
 	}
 	return p, nil
 }
@@ -268,24 +268,24 @@ func (p *PublicKey) Verify(role Role, exporter, extra, sig []byte) error {
 	r := &reader{b: sig}
 	pqSig, clSig := r.next(8192), r.next(1024)
 	if r.err != nil || len(r.b) != 0 {
-		return errors.New("identity: format tanda tangan tidak valid")
+		return errors.New("identity: invalid signature format")
 	}
 	if p.pq != nil {
 		if err := mldsa.Verify(p.pq, m, pqSig, &mldsa.Options{Context: p.kind.ctx(role)}); err != nil {
-			return fmt.Errorf("identity: komponen ML-DSA tidak valid: %w", err)
+			return fmt.Errorf("identity: invalid ML-DSA component: %w", err)
 		}
 	} else if len(pqSig) != 0 {
-		return errors.New("identity: komponen PQ tak terduga")
+		return errors.New("identity: unexpected PQ component")
 	}
 	switch {
 	case p.ed != nil:
 		if !ed25519.Verify(p.ed, m, clSig) {
-			return errors.New("identity: komponen Ed25519 tidak valid")
+			return errors.New("identity: invalid Ed25519 component")
 		}
 	case p.rsaPK != nil:
 		h := sha256.Sum256(m)
 		if err := rsa.VerifyPKCS1v15(p.rsaPK, crypto.SHA256, h[:], clSig); err != nil {
-			return errors.New("identity: komponen RSA tidak valid")
+			return errors.New("identity: invalid RSA component")
 		}
 	}
 	return nil
@@ -310,14 +310,14 @@ func checksum(body string) string {
 // ParseDeviceID memvalidasi format, panjang (<= 63, label DNS), dan checksum.
 func ParseDeviceID(s string) error {
 	if !strings.HasPrefix(s, "d35-") || len(s) > 63 {
-		return errors.New("identity: format Device ID tidak valid")
+		return errors.New("identity: invalid Device ID format")
 	}
 	rest := s[4:]
 	if len(rest) != 34 {
-		return errors.New("identity: panjang Device ID tidak valid")
+		return errors.New("identity: invalid Device ID length")
 	}
 	if rest[:32]+checksum(rest[:32]) != rest {
-		return errors.New("identity: checksum Device ID salah")
+		return errors.New("identity: wrong Device ID checksum")
 	}
 	return nil
 }
@@ -351,7 +351,7 @@ func (k *Key) MarshalPrivate() []byte {
 func ParsePrivate(data []byte) (*Key, error) {
 	blk, _ := pem.Decode(data)
 	if blk == nil || blk.Type != "SSH35 PRIVATE KEY" || len(blk.Bytes) > 32*1024 {
-		return nil, errors.New("identity: bukan kunci privat SSH35")
+		return nil, errors.New("identity: not an SSH35 private key")
 	}
 	r := &reader{b: blk.Bytes}
 	kind := Kind(r.next(64))
@@ -370,7 +370,7 @@ func ParsePrivate(data []byte) (*Key, error) {
 	switch kind {
 	case KindMLDSA65Ed25519, KindMLDSA44Ed25519, KindEd25519:
 		if len(ed) != ed25519.SeedSize {
-			return nil, errors.New("identity: seed Ed25519 tidak valid")
+			return nil, errors.New("identity: invalid Ed25519 seed")
 		}
 		k.ed = ed25519.NewKeyFromSeed(ed)
 	case KindMLDSA65RSA3072, KindRSA3072:
@@ -380,11 +380,11 @@ func ParsePrivate(data []byte) (*Key, error) {
 		}
 		sk, ok := v.(*rsa.PrivateKey)
 		if !ok {
-			return nil, errors.New("identity: bukan kunci RSA")
+			return nil, errors.New("identity: not an RSA key")
 		}
 		k.rsaSK = sk
 	default:
-		return nil, fmt.Errorf("identity: jenis tidak dikenal %q", kind)
+		return nil, fmt.Errorf("identity: unknown type %q", kind)
 	}
 	return k, nil
 }
@@ -398,7 +398,7 @@ func (p *PublicKey) MarshalAuthorized() string {
 func ParseAuthorized(line string) (*PublicKey, error) {
 	f := strings.Fields(line)
 	if len(f) < 3 || f[0] != "ssh35-pub" {
-		return nil, errors.New("identity: format kunci publik teks tidak valid")
+		return nil, errors.New("identity: invalid text public key format")
 	}
 	raw, err := base64.StdEncoding.DecodeString(f[2])
 	if err != nil {
@@ -409,7 +409,7 @@ func ParseAuthorized(line string) (*PublicKey, error) {
 		return nil, err
 	}
 	if string(p.kind) != f[1] {
-		return nil, errors.New("identity: kind tidak cocok")
+		return nil, errors.New("identity: kind mismatch")
 	}
 	return p, nil
 }

@@ -116,7 +116,7 @@ func TestBinaryAsSSH2Client_KeysAndPasswordAgainstRealSSHD(t *testing.T) {
 		t.Log("berhasil:", label)
 	}
 	// host belum dikenal → ditolak; dengan --accept-new dicatat di known_hosts
-	if out, code := run("", "-i", ed, "tester@127.0.0.1", "true"); code == 0 || !strings.Contains(out, "belum dikenal") {
+	if out, code := run("", "-i", ed, "tester@127.0.0.1", "true"); code == 0 || !strings.Contains(out, "is not known yet") {
 		t.Fatalf("%d %s", code, out)
 	}
 	must("ed25519", "", "-i", ed, "--accept-new")
@@ -138,7 +138,7 @@ func TestBinaryAsSSH2Client_KeysAndPasswordAgainstRealSSHD(t *testing.T) {
 	other := gen("otherhost", "", "-t", "ed25519")
 	op, _ := os.ReadFile(other + ".pub")
 	os.WriteFile(kh, []byte("[127.0.0.1]:"+port+" "+string(op)), 0o600)
-	if out, code := run("", "-i", ed, "--accept-new", "tester@127.0.0.1", "true"); code == 0 || !strings.Contains(out, "BERUBAH") {
+	if out, code := run("", "-i", ed, "--accept-new", "tester@127.0.0.1", "true"); code == 0 || !strings.Contains(out, "CHANGED") {
 		t.Fatalf("kunci host berubah harus ditolak: %d %s", code, out)
 	}
 }

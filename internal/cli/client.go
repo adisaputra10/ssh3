@@ -163,5 +163,5 @@ func matchNode(nodes []control.Node, name string) (string, error) {
 	for i, n := range byHost {
 		choices[i] = id(n)
 	}
-	return "", usagef("hostname %q dipakai beberapa node; pakai nama node: %s", name, strings.Join(choices, ", "))
+	return "", usagef("hostname %q is used by several nodes; use the node name: %s", name, strings.Join(choices, ", "))
 }

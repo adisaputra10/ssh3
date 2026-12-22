@@ -41,7 +41,7 @@ func loadPublicKeys(path string) ([]*identity.PublicKey, error) {
 		out = append(out, p)
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("%s: tidak ada kunci", path)
+		return nil, fmt.Errorf("%s: no key", path)
 	}
 	return out, nil
 }
@@ -60,7 +60,7 @@ func loadCert(keyFile string) ([]byte, error) {
 		return nil, err
 	}
 	if time.Now().After(time.Unix(c.NotAfter, 0)) {
-		return nil, fmt.Errorf("sertifikat %s.cert kedaluwarsa; jalankan `ssh3 login` lagi", keyFile)
+		return nil, fmt.Errorf("certificate %s.cert has expired; run `ssh3 login` again", keyFile)
 	}
 	return b, nil
 }
@@ -85,13 +85,13 @@ func runLogin(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	issuer := fs.String("issuer", "", "URL issuer OIDC")
 	clientID := fs.String("client-id", "", "client ID OIDC")
 	caURL := fs.String("ca-url", "", "URL CA (https)")
-	caCert := fs.String("ca-cert", "", "sertifikat TLS CA (PEM)")
-	flow := fs.String("flow", "device", "device (tanpa browser lokal) atau pkce (browser)")
-	noBrowser := fs.Bool("no-browser", false, "pkce: jangan buka browser otomatis")
-	out := fs.String("out", defaultLoginKey(), "berkas kunci hasil login (sertifikat di FILE.cert)")
-	ttl := fs.Duration("ttl", 0, "umur sertifikat yang diminta (maks 12h)")
-	scopes := fs.String("scopes", "", "scope OIDC, dipisah spasi")
-	config := fs.String("config", "", "berkas konfigurasi YAML (bawaan: <config user>/ssh3/login.yaml)")
+	caCert := fs.String("ca-cert", "", "CA TLS certificate (PEM)")
+	flow := fs.String("flow", "device", "device (no local browser) or pkce (browser)")
+	noBrowser := fs.Bool("no-browser", false, "pkce: do not open the browser automatically")
+	out := fs.String("out", defaultLoginKey(), "key file produced by login (certificate in FILE.cert)")
+	ttl := fs.Duration("ttl", 0, "requested certificate lifetime (max 12h)")
+	scopes := fs.String("scopes", "", "OIDC scopes, space-separated")
+	config := fs.String("config", "", "YAML config file (default: <user config>/ssh3/login.yaml)")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -128,7 +128,7 @@ func runLogin(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		}
 		token, err = login.PKCE(ctx, o)
 	default:
-		return usagef("--flow harus device atau pkce")
+		return usagef("--flow must be device or pkce")
 	}
 	if err != nil {
 		return err
@@ -151,24 +151,24 @@ func runLogin(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 			return err
 		}
 	}
-	fmt.Fprintf(stdout, "login sebagai %s\nsertifikat berlaku sampai %s\nkunci: %s\n", cert.Subject,
+	fmt.Fprintf(stdout, "logged in as %s\ncertificate valid until %s\nkey: %s\n", cert.Subject,
 		time.Unix(cert.NotAfter, 0).Local().Format(time.RFC3339), *out)
 	return nil
 }
 
 func runCA(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flags("ca", stderr)
-	keyFile := fs.String("key", "", "kunci CA (ssh3 keygen)")
+	keyFile := fs.String("key", "", "CA key (ssh3 keygen)")
 	issuer := fs.String("issuer", "", "URL issuer OIDC")
-	clientID := fs.String("client-id", "", "audience yang diterima")
-	emails := fs.String("allow-email", "", "email yang diizinkan (koma)")
-	domains := fs.String("allow-domain", "", "domain email yang diizinkan (koma)")
-	groups := fs.String("allow-group", "", "grup yang diizinkan (koma)")
-	caps := fs.String("caps", "", "batasi capability, mis. session,direct-tcpip (kosong = semua)")
-	maxTTL := fs.Duration("ttl", 8*time.Hour, "umur sertifikat (maks 12h)")
-	listen := fs.String("listen", "127.0.0.1:4434", "alamat HTTPS")
-	certOut := fs.String("cert-out", "ca-tls.pem", "sertifikat TLS CA (dipakai ulang bila ada)")
-	config := fs.String("config", "", "berkas konfigurasi YAML")
+	clientID := fs.String("client-id", "", "accepted audience")
+	emails := fs.String("allow-email", "", "allowed emails (comma-separated)")
+	domains := fs.String("allow-domain", "", "allowed email domains (comma-separated)")
+	groups := fs.String("allow-group", "", "allowed groups (comma-separated)")
+	caps := fs.String("caps", "", "restrict capabilities, e.g. session,direct-tcpip (empty = all)")
+	maxTTL := fs.Duration("ttl", 8*time.Hour, "certificate lifetime (max 12h)")
+	listen := fs.String("listen", "127.0.0.1:4434", "HTTPS address")
+	certOut := fs.String("cert-out", "ca-tls.pem", "CA TLS certificate (reused if present)")
+	config := fs.String("config", "", "YAML config file")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -176,7 +176,7 @@ func runCA(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	if *keyFile == "" || *issuer == "" || *clientID == "" {
-		return usagef("butuh konfigurasi eksplisit: --key, --issuer, --client-id, dan minimal satu --allow-*")
+		return usagef("explicit configuration required: --key, --issuer, --client-id, and at least one --allow-*")
 	}
 	rules := caserver.Rules{Emails: splitList(*emails), Domains: splitList(*domains), Groups: splitList(*groups)}
 	for _, k := range splitList(*caps) {
@@ -208,14 +208,14 @@ func runCA(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	srv := &http.Server{TLSConfig: tlsConf, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 20 * time.Second,
 		Handler: caserver.Handler(authority, func(user, keyID string, err error) {
 			if err != nil {
-				fmt.Fprintf(stdout, "ditolak key=%s: %v\n", keyID, err)
+				fmt.Fprintf(stdout, "refused key=%s: %v\n", keyID, err)
 				return
 			}
 			fmt.Fprintf(stdout, "terbit user=%s key=%s\n", user, keyID)
 		})}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ServeTLS(ln, "", "") }()
-	fmt.Fprintf(stdout, "CA mendengar di https://%s\nsertifikat TLS: %s\nkunci publik CA: %s\n", ln.Addr(), *certOut, key.Public().MarshalAuthorized())
+	fmt.Fprintf(stdout, "CA listening on https://%s\nTLS certificate: %s\nCA public key: %s\n", ln.Addr(), *certOut, key.Public().MarshalAuthorized())
 	select {
 	case <-ctx.Done():
 		return srv.Close()
