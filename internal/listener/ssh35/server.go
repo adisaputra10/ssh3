@@ -587,6 +587,7 @@ func (c *channel) detachAll() {
 	c.mu.Lock()
 	st := c.attached
 	c.attached = nil
+	c.cond.Broadcast()
 	c.mu.Unlock()
 	if st != nil {
 		st.CancelRead(0)
@@ -616,6 +617,7 @@ func (c *channel) run(st *http3.Stream, recv uint64) {
 	old := c.attached
 	c.attached = st
 	c.sent = recv
+	c.cond.Broadcast() // pembaca lampiran lama yang menunggu buffer harus berhenti
 	c.mu.Unlock()
 	if old != nil { // lampiran lama dianggap mati
 		old.CancelRead(0)
@@ -691,7 +693,7 @@ func (c *channel) run(st *http3.Stream, recv uint64) {
 		if err != nil {
 			break
 		}
-		if !c.onFrame(ft, p) {
+		if !c.onFrame(st, ft, p) {
 			break
 		}
 	}
@@ -705,6 +707,7 @@ func (c *channel) dropAttach(st *http3.Stream) {
 	c.mu.Lock()
 	if c.attached == st {
 		c.attached = nil
+		c.cond.Broadcast()
 	}
 	fin := c.done && total == c.sent
 	c.mu.Unlock()
@@ -717,21 +720,33 @@ func (c *channel) dropAttach(st *http3.Stream) {
 	}
 }
 
-func (c *channel) onFrame(ft wire.FrameType, p []byte) bool {
+// onFrame memproses satu frame dari klien pada lampiran st.
+//
+// Frame data baru dihitung (inOff) setelah benar-benar masuk buffer, dalam satu kunci yang sama.
+// Bila buffer penuh, pembaca menunggu (tekanan balik); kalau lampiran ini keburu digantikan atau
+// diputus selagi menunggu, frame dibuang tanpa dihitung, sehingga klien mengirimnya lagi dari
+// Ssh35-In-Recv setelah resume: tidak ada byte yang hilang, ganda, atau tertukar urutannya.
+func (c *channel) onFrame(st *http3.Stream, ft wire.FrameType, p []byte) bool {
 	c.mu.Lock()
-	c.inOff += uint64(wire.HeaderLen + len(p))
-	switch ft {
-	case wire.Data:
-		for len(c.inBuf) >= maxInBuf && !c.dead && !c.inClosed {
+	n := uint64(wire.HeaderLen + len(p))
+	if ft == wire.Data {
+		for len(c.inBuf) >= maxInBuf && !c.dead && !c.inClosed && c.attached == st {
 			c.cond.Wait()
 		}
-		if c.dead {
+		if c.dead || c.attached != st {
 			c.mu.Unlock()
 			return false
 		}
-		c.inBuf = append(c.inBuf, p...)
+		c.inOff += n
+		if !c.inClosed { // layanan sudah selesai atau input ditutup: data dibuang, tetap dihitung
+			c.inBuf = append(c.inBuf, p...)
+		}
 		c.cond.Broadcast()
 		c.mu.Unlock()
+		return true
+	}
+	c.inOff += n
+	switch ft {
 	case wire.Request:
 		first := !c.started
 		c.started = true
@@ -773,6 +788,8 @@ func (c *channel) serve(typ, arg string) {
 	c.out.Append(wire.Encode(wire.Exit, wire.U32(exit)), c.attachedState)
 	c.mu.Lock()
 	c.done = true
+	c.inClosed = true // tidak ada lagi yang membaca input: bebaskan pembaca frame yang menunggu buffer
+	c.cond.Broadcast()
 	c.mu.Unlock()
 	c.out.Signal() // pengirim boleh selesai
 }

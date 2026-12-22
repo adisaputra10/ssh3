@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -60,6 +61,13 @@ func engine(f *fixture) *service.Engine {
 			switch {
 			case cmd == "cat":
 				_, _ = io.Copy(out, in)
+				return 0, nil
+			case cmd == "slowcat": // tidak membaca input sampai gate dibuka
+				f.started <- struct{}{}
+				<-f.gate
+				_, _ = io.Copy(out, in)
+				return 0, nil
+			case cmd == "noread": // selesai tanpa pernah membaca input
 				return 0, nil
 			case cmd == "fail":
 				fmt.Fprint(errw, "oops")
@@ -690,5 +698,107 @@ func TestFR405_CertCapabilityEnforcedOnChannels(t *testing.T) {
 		t.Fatal("exec di luar capability sertifikat harus ditolak")
 	} else if code, _ := core.CodeOf(err); code != core.CodeCapabilityDenied {
 		t.Fatalf("%v", err)
+	}
+}
+
+// patternData menghasilkan data yang kehilangan atau pertukaran urutan byte-nya pasti terdeteksi:
+// tiap 4 byte berisi nomor urutnya.
+func patternData(n int) []byte {
+	b := make([]byte, n)
+	for i := 0; i+4 <= n; i += 4 {
+		binary.BigEndian.PutUint32(b[i:], uint32(i/4))
+	}
+	return b
+}
+
+// Input besar saat buffer server penuh lalu koneksi putus: setelah resume, tidak boleh ada byte
+// yang hilang, ganda, atau tertukar urutannya.
+func TestFR306_InputBackpressureThenResumeNoLossNoReorder(t *testing.T) {
+	for round := 0; round < 3; round++ {
+		f := start(t, agility.PQHybrid, func(c *lis.Config) { c.ReplayBuf = 16 << 20 })
+		c := f.cfg(agility.PQHybrid)
+		c.ReplayBuf = 16 << 20
+		c.Redial = func(context.Context) (net.PacketConn, net.Addr, error) { return tu.UDP(t), f.addrUDP, nil }
+		s := dial(t, f, c)
+		ch, err := s.Open(ctx, core.KindSession, "", "exec", "slowcat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-f.started:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("putaran %d: server tidak memulai perintah", round)
+		}
+		data := patternData(6 << 20) // lebih besar dari batas buffer input server (4 MiB)
+		wrote := make(chan struct{})
+		go func() {
+			defer close(wrote)
+			for off := 0; off < len(data); off += 32 << 10 {
+				ch.Write(data[off:min(off+32<<10, len(data))])
+			}
+			ch.CloseWrite()
+		}()
+		time.Sleep(700 * time.Millisecond) // buffer server penuh, pembaca frame menunggu
+		s.Ticket()
+		s.Drop()
+		time.Sleep(150 * time.Millisecond)
+		rc, cancel := context.WithTimeout(ctx, 30*time.Second)
+		go func() { // layanan mulai membaca saat resume berlangsung: pembaca lama dan baru berebut
+			time.Sleep(300 * time.Millisecond)
+			close(f.gate)
+		}()
+		if err := s.Resume(rc); err != nil {
+			cancel()
+			t.Fatal(err)
+		}
+		<-wrote
+		exit, out, _, err := ch.Wait(rc)
+		cancel()
+		if err != nil || exit != 0 {
+			t.Fatalf("putaran %d: exit=%d err=%v", round, exit, err)
+		}
+		if len(out) != len(data) || !bytes.Equal(out, data) {
+			first := -1
+			for i := 0; i < min(len(out), len(data)); i++ {
+				if out[i] != data[i] {
+					first = i
+					break
+				}
+			}
+			t.Fatalf("putaran %d: input rusak setelah resume: dikirim %d byte, kembali %d byte, beda pertama di offset %d", round, len(data), len(out), first)
+		}
+	}
+}
+
+// Layanan yang selesai tanpa membaca input tidak boleh membuat klien menggantung: input yang
+// tidak akan dibaca dibuang oleh server, dan klien bisa menyelesaikan penulisan dan Wait.
+func TestFR306_ServiceThatNeverReadsInputDoesNotStallTheClient(t *testing.T) {
+	f := start(t, agility.PQHybrid, nil)
+	c := f.cfg(agility.PQHybrid)
+	c.ReplayBuf = 16 << 20
+	s := dial(t, f, c)
+	ch, err := s.Open(ctx, core.KindSession, "", "exec", "noread")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := patternData(8 << 20)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for off := 0; off < len(data); off += 32 << 10 {
+			ch.Write(data[off:min(off+32<<10, len(data))])
+		}
+		ch.CloseWrite()
+	}()
+	rc, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	exit, _, _, err := ch.Wait(rc)
+	if err != nil || exit != 0 {
+		t.Fatalf("exit=%d err=%v", exit, err)
+	}
+	select {
+	case <-done:
+	case <-time.After(15 * time.Second):
+		t.Fatal("penulisan input menggantung: server tidak membuang input yang tidak akan dibaca")
 	}
 }
