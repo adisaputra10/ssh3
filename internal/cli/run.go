@@ -907,14 +907,16 @@ func runConnectWithStdin(ctx context.Context, args []string, stdin io.Reader, st
 	if u, h, ok := strings.Cut(target, "@"); ok {
 		user, target, explicitUser = u, h, true
 	}
+	typedTarget := target // as typed: the client log is filed under it
+	clientCfg, err := loadClientConfig(o.pins)
+	if err != nil {
+		return 0, err
+	}
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
 	// Nama node atau Device ID lewat relay dari client.yaml.
 	if o.relay == "" && !o.force2 {
-		cc, err := loadClientConfig(o.pins)
-		if err != nil {
-			return 0, err
-		}
+		cc := clientCfg
 		node, err := "", error(nil)
 		if cc.Relay != "" && !given["p"] {
 			if node, err = findNode(ctx, o, cc, target); err != nil {
@@ -1040,12 +1042,22 @@ func runConnectWithStdin(ctx context.Context, args []string, stdin io.Reader, st
 		if e, ok := pins.Get(target); ok && e.Proto == "ssh35" && !o.force2 && !o.fallback {
 			return 0, negotiate.ErrDowngradeRefused
 		}
-		return connectSSH2(ctx, o, p, user, target, command, stdout, stderr, logf)
+		out, done := startClientLog(clientCfg, o.pins, typedTarget, user, "ssh2", "direct", command, stdout)
+		exit, err := connectSSH2(ctx, o, p, user, target, command, out, stderr, logf)
+		done(exit, err)
+		return exit, err
 	}
 	if o.key == "" {
 		return 0, usagef("the SSH3.5 path needs -i KEY")
 	}
-	return connectSSH35(cx, ctx, o, p, pins, target, command, stdout, stderr, logf)
+	path := "direct"
+	if o.relay != "" {
+		path = "relay"
+	}
+	out, done := startClientLog(clientCfg, o.pins, typedTarget, user, "ssh35", path, command, stdout)
+	exit, err := connectSSH35(cx, ctx, o, p, pins, target, command, out, stderr, logf)
+	done(exit, err)
+	return exit, err
 }
 
 // defaultPort35: handshake pertama lewat UDP 22; bila tidak dijawab, SSH2 ke TCP 22 (sshd).

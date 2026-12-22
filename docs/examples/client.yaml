@@ -2,3 +2,8 @@
 # Setelah itu `ssh3 web1` dan `ssh3 ls` cukup.
 relay: relay.contoh.com:4433
 relay-ca: relay.pem           # sertifikat relay, di folder yang sama
+
+# Catatan perintah di komputer ini (MATI secara default). Isi `log: true` untuk menyalakannya.
+# log: true                   # false = matikan tanpa menghapus catatan yang ada
+# log-dir: logs               # default: folder "logs" di samping client.yaml; log-dir saja juga menyalakan
+# log-days: 30                # berkas per hari (UTC) lebih lama dari ini dihapus

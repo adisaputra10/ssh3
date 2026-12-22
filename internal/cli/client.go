@@ -20,6 +20,10 @@ import (
 type clientConfig struct {
 	Relay   string `yaml:"relay"`
 	RelayCA string `yaml:"relay-ca"`
+	// Catatan perintah di sisi klien (mati secara bawaan): lihat clientlog.go.
+	Log     *bool  `yaml:"log"`
+	LogDir  string `yaml:"log-dir"`
+	LogDays int    `yaml:"log-days"`
 }
 
 // loadClientConfig membaca client.yaml di samping berkas pin; tidak ada = kosong.
@@ -40,6 +44,12 @@ func loadClientConfig(pinsPath string) (c clientConfig, err error) {
 	}
 	if c.RelayCA != "" && !filepath.IsAbs(c.RelayCA) {
 		c.RelayCA = filepath.Join(filepath.Dir(path), c.RelayCA)
+	}
+	if c.LogDir != "" && !filepath.IsAbs(c.LogDir) {
+		c.LogDir = filepath.Join(filepath.Dir(path), c.LogDir)
+	}
+	if c.LogDays < 0 {
+		return c, usagef("config %s: log-days must be at least 1", path)
 	}
 	return c, nil
 }

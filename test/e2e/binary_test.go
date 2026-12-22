@@ -626,3 +626,52 @@ func TestBinary_RelayTokenGuardsOnlyAgentRegistration(t *testing.T) {
 		t.Fatal(c, e)
 	}
 }
+
+// The client log: with `log: true` in client.yaml every connection is recorded under
+// <config>/logs/<target>/sessions-<day>.log; without it nothing is written.
+func TestBinary_ClientCommandLog(t *testing.T) {
+	b := prepare(t)
+	out := startDaemon(t, "Device ID:", b.bin, "server", "--listen", "127.0.0.1:0", "--host-key", b.host, "--authorized-keys", b.auth)
+	addr := field(out.String(), "SSH3.5 listening on udp/")
+	pins := filepath.Join(b.dir, "pins.json")
+	connect := func(cmd ...string) {
+		t.Helper()
+		args := append([]string{"connect", "-i", b.user, "--pins", pins, "--host-id", b.hostID, addr}, cmd...)
+		if _, e, _ := sh(t, b.bin, args...); strings.Contains(e, "panic") {
+			t.Fatal(e)
+		}
+	}
+	logs := filepath.Join(b.dir, "logs")
+	connect("echo", "tanpa-log")
+	if _, err := os.Stat(logs); err == nil {
+		t.Fatal("the log is off by default: nothing may be written")
+	}
+
+	if err := os.WriteFile(filepath.Join(b.dir, "client.yaml"), []byte("log: true\nlog-days: 7\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	connect("echo", "dengan-log")
+	connect("exit", "5")
+	files, _ := filepath.Glob(filepath.Join(logs, "*", "sessions-*.log"))
+	if len(files) != 1 {
+		t.Fatalf("one file per target and day, got %v", files)
+	}
+	data, _ := os.ReadFile(files[0])
+	got := string(data)
+	for _, want := range []string{"start: exec echo dengan-log", "start: exec exit 5", "end: exit 0", "end: exit 5", "host=ssh35/direct"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("log lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "tanpa-log") {
+		t.Errorf("a command run while the log was off must not appear:\n%s", got)
+	}
+
+	// log: false turns it off again, keeping what was written.
+	os.WriteFile(filepath.Join(b.dir, "client.yaml"), []byte("log: false\nlog-dir: logs\n"), 0o600)
+	connect("echo", "setelah-dimatikan")
+	data, _ = os.ReadFile(files[0])
+	if strings.Contains(string(data), "setelah-dimatikan") {
+		t.Errorf("log: false must stop the logging:\n%s", data)
+	}
+}

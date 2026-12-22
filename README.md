@@ -26,7 +26,7 @@ highlights SSH3's strengths; the full results are in the [benchmark](docs/BENCHM
 | **OIDC/SSO** | `ssh3 ca` issues a short-lived certificate after an OIDC login; `ssh3 login` uses the device flow or PKCE. |
 | **Resource saving** | Resource profiles, memory limits, and compression adapt to conditions. |
 | **Bulk commands** | `ssh3 run web*,db1 uptime` runs one command on many agents at once, with output labeled per node. |
-| **Session log** | The relay can record the commands and shell screen of agents, one file per agent per day, with retention. Off by default. |
+| **Session log** | The relay can record the commands and shell screen of agents, and the client can keep its own record of every connection it makes. One file per day with retention, off by default. |
 | **`user@host`** | Like `sshd`: a server running as root switches to the requested OS user (Linux/macOS). |
 
 ## Supported platforms
@@ -265,6 +265,34 @@ relay:
   log-days: 30
   log: true                         # false = turn off without deleting log-dir
 ```
+
+### Command log on the client
+
+Besides the relay's session log, the machine you type on can keep its own record of every `ssh3` connection it makes
+(`ssh3 user@host`, `ssh3 NAME`, and each node of `ssh3 run`). It is off by default. Turn it on in `client.yaml`
+([example](docs/examples/client.yaml)):
+
+```yaml
+log: true          # false = turn off without deleting what was written
+log-dir: logs      # optional; default: a "logs" folder next to client.yaml
+log-days: 30       # optional; one file per UTC day, older files are deleted (default 30)
+```
+
+Files are written to `<log-dir>/<target>/sessions-YYYY-MM-DD.log` (owner-only permissions), in the same format as the relay log:
+
+```
+2026-12-22T03:14:07Z root@web1 host=ssh35/relay session=9f3a1c2e client=adi start: exec systemctl restart nginx
+2026-12-22T03:14:08Z root@web1 host=ssh35/relay session=9f3a1c2e client=adi end: exit 0 (812ms)
+```
+
+- `host=` shows the protocol and path used (`ssh35` or `ssh2`, `direct` or `relay`); `session` ties a start to its end.
+- A command given on the command line is recorded as typed (`start: exec ...`) with its exit code and duration.
+  An interactive shell records its screen lines (`screen: ...`), cleaned of escape sequences, as the relay does.
+  Output of one-shot commands is not recorded.
+- Old files are removed when `ssh3` starts and when the day changes, so no separate cleanup job is needed.
+- Treat the files as sensitive: anything shown on the screen of a shell (including a secret you print) is written down,
+  while a password typed at a prompt that does not echo is not. Keep them out of backups you do not trust.
+- The relay's log and the client's log are independent: use either, both, or neither.
 
 ### SSO / OIDC
 
