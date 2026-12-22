@@ -9,6 +9,10 @@ nama perintah adalah `ssh3`. Peta kebutuhan ke pengujian ada di [COVERAGE.md](CO
 Satu biner (`ssh3`) menjalankan semua peran. Peran daemon dipilih lewat satu berkas YAML (`ssh3 daemon --config ...`);
 peran klien dipilih lewat subcommand atau argumen `[USER@]HOST`.
 
+![Arsitektur berlapis ssh3 dengan PQC](arsitektur-pqc.png)
+
+Komponen dan hubungannya:
+
 ![Arsitektur ssh3](arsitektur.png)
 
 Versi teks (Mermaid) dari gambar di atas:

@@ -281,7 +281,12 @@ Folder `ssh35` dari versi lama dipindahkan otomatis ke `ssh3` saat pertama kali 
 
 ## Arsitektur
 
-Satu biner menjalankan semua peran: klien, server, relay, dan agent.
+Arsitektur berlapis: protokol (SSH2 atau SSH3.5), jalur (langsung atau relay), dan lapisan identitas dan kebijakan
+dipisahkan.
+
+![Arsitektur berlapis ssh3 dengan PQC](docs/arsitektur-pqc.png)
+
+Satu biner menjalankan semua peran: klien, server, relay, dan agent. Komponen dan hubungannya:
 
 ![Arsitektur ssh3: klien, server, relay, dan agent](docs/arsitektur.png)
 
