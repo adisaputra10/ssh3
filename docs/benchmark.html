@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark · ssh3</title>
+<meta name="description" content="SSH over QUIC with post-quantum key exchange, relay and agents, session resume, and automatic SSH2 fallback.">
+<script>try{var s=localStorage.getItem('theme');if(s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html">ssh<i>3</i></a>
+<nav class="menu" aria-label="Main"><a href="index.html">Home</a><a href="install.html">Install</a><a href="how-it-works.html">How it works</a><a href="benchmark.html" aria-current="page">Benchmark</a><a href="paper.html">Paper</a><a class="mobile-only" href="https://github.com/adisaputra10/ssh3">GitHub</a></nav>
+<div class="tools"><button class="tbtn theme" type="button">Dark</button><a class="tbtn gh" href="https://github.com/adisaputra10/ssh3">GitHub</a></div>
+<button class="tbtn burger" type="button" aria-label="Menu" aria-expanded="false">Menu</button>
+</div></header>
+<main>
+
+<div class="wrap page-head">
+<div class="eyebrow">Benchmark</div>
+<h1>The numbers, including the ones that do not flatter SSH3.</h1>
+<p class="lede">100 alternating SSH2 and SSH3 repetitions per case on 22 Dec 2026: 2,238 samples, none failed or corrupted. Medians below. Grey is SSH2, colour is SSH3.</p>
+</div>
+
+<section class="block"><div class="wrap">
+<h2>Connection and transfer</h2>
+<div class="tw"><table>
+<tr><th>Case</th><th>SSH2</th><th>SSH3</th><th></th></tr>
+<tr><td>Connect, LAN</td><td class="n">133 ms</td><td class="n g">42 ms</td><td class="bars"><i style="width:100%"></i><i class="s3" style="width:32%"></i></td></tr>
+<tr><td>Connect, internet</td><td class="n">465 ms</td><td class="n g">187 ms</td><td class="bars"><i style="width:100%"></i><i class="s3" style="width:40%"></i></td></tr>
+<tr><td>Connect, 50 ms RTT</td><td class="n">733 ms</td><td class="n g">247 ms</td><td class="bars"><i style="width:100%"></i><i class="s3" style="width:34%"></i></td></tr>
+<tr><td>Download, internet</td><td class="n">5.54 MB/s</td><td class="n g">8.49 MB/s</td><td class="bars"><i style="width:65%"></i><i class="s3" style="width:100%"></i></td></tr>
+<tr><td>Download, 50 ms RTT</td><td class="n">17.0 MB/s</td><td class="n g">32.8 MB/s</td><td class="bars"><i style="width:52%"></i><i class="s3" style="width:100%"></i></td></tr>
+<tr><td>Upload, internet</td><td class="n">6.84 MB/s</td><td class="n g">7.70 MB/s</td><td class="bars"><i style="width:89%"></i><i class="s3" style="width:100%"></i></td></tr>
+<tr><td>Upload, LAN</td><td class="n">202.4 MB/s</td><td class="n b">185.5 MB/s</td><td class="bars"><i style="width:100%"></i><i class="s3 lose" style="width:92%"></i></td></tr>
+</table></div>
+<p class="note">On a fast LAN SSH3 uploads are slower than SSH2. At 1% packet loss the sample (n=20) was too small to conclude anything.</p>
+</div></section>
+
+<section class="block"><div class="wrap">
+<h2>Resources</h2>
+<div class="stats">
+<div class="stat"><b>3.4 MB</b><span>server memory (sshd: 24.3 MB)</span></div>
+<div class="stat"><b>5 MB</b><span>client memory (SSH2 clients: 18–29 MB)</span></div>
+<div class="stat"><b>10 KB</b><span>handshake on the wire (SSH2: 20–23 KB)</span></div>
+</div>
+</div></section>
+
+<section class="block" id="fallback"><div class="wrap">
+<h2>What the fallback costs</h2>
+<p>650 connections across five scenarios, 50 samples each. Every one picked the correct protocol, but choosing is not free.</p>
+<div class="tw"><table>
+<tr><th>Situation</th><th>ssh3 auto</th><th>Forced</th></tr>
+<tr><td>Server speaks SSH3</td><td class="n g">187 ms</td><td class="n">191 ms (-3), 462 ms (-2)</td></tr>
+<tr><td>SSH2-only server</td><td class="n b">1,938 ms</td><td class="n">446 ms (-2)</td></tr>
+<tr><td>UDP open, race mode</td><td class="n">53 ms</td><td class="n">48 / 24 ms</td></tr>
+<tr><td>UDP dropped, race mode</td><td class="n b">623 ms</td><td class="n">18 ms</td></tr>
+<tr><td>Known SSH3 host, UDP dropped</td><td class="n b">3,092 ms</td><td class="n">87 ms</td></tr>
+<tr><td>Pinned SSH3 host, UDP dropped</td><td class="n">refused after 2,014 ms</td><td class="n">refused 50 / 50</td></tr>
+</table></div>
+<div class="callout"><p>An SSH2-only server pays about 1.5 s on every connection because ssh3 does not yet remember that a host has no QUIC. If most of your fleet is SSH2, use <code>ssh3 -2</code>.</p></div>
+<p class="note">Method, raw data and statistics: <a href="https://github.com/adisaputra10/ssh3/blob/main/docs/BENCHMARK-100X-2026-12-22.md">benchmark report</a> and <a href="https://github.com/adisaputra10/ssh3/tree/main/bench">bench scripts</a>.</p>
+</div></section>
+
+<div class="wrap"><div class="next"><a href="how-it-works.html">← How it works</a><a href="paper.html">Paper →</a></div></div>
+
+</main>
+<footer class="site"><div class="wrap"><span>ssh3 · Apache-2.0 · pre-1.0 (0.1.x)</span><span><a href="https://github.com/adisaputra10/ssh3">Source</a> · <a href="https://github.com/adisaputra10/ssh3/issues">Issues</a> · <a href="paper_SSH3.pdf">Paper (PDF)</a></span></div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

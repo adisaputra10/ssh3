@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install · ssh3</title>
+<meta name="description" content="SSH over QUIC with post-quantum key exchange, relay and agents, session resume, and automatic SSH2 fallback.">
+<script>try{var s=localStorage.getItem('theme');if(s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html">ssh<i>3</i></a>
+<nav class="menu" aria-label="Main"><a href="index.html">Home</a><a href="install.html" aria-current="page">Install</a><a href="how-it-works.html">How it works</a><a href="benchmark.html">Benchmark</a><a href="paper.html">Paper</a><a class="mobile-only" href="https://github.com/adisaputra10/ssh3">GitHub</a></nav>
+<div class="tools"><button class="tbtn theme" type="button">Dark</button><a class="tbtn gh" href="https://github.com/adisaputra10/ssh3">GitHub</a></div>
+<button class="tbtn burger" type="button" aria-label="Menu" aria-expanded="false">Menu</button>
+</div></header>
+<main>
+
+<div class="wrap page-head">
+<div class="eyebrow">Install</div>
+<h1>Get ssh3 running.</h1>
+<p class="lede">Pick your platform. The client works everywhere; the server, relay and agent are in the same binary.</p>
+<div data-tabs>
+<div class="tabs" role="tablist"><button role="tab" aria-selected="true">Ubuntu / Debian</button><button role="tab" aria-selected="false">Windows</button><button role="tab" aria-selected="false">From source</button></div>
+<div class="panel">
+<div class="term" data-copy><div class="bar"><span></span><span></span><span></span></div><pre>sudo add-apt-repository ppa:adisaputra10/ssh3
+sudo apt install ssh3</pre></div>
+<p>Tested on Ubuntu 24.04. The package installs a systemd service, <code>ssh3</code>. Linux arm64 builds as a <code>.deb</code> but has not been run yet.</p>
+</div>
+<div class="panel" hidden>
+<p>Use the <code>.exe</code> installer described in the README. The installer can add <code>ssh3 daemon</code> as a login task. On Windows the server runs as the user who started it, and the agent gives a shell without a PTY.</p>
+<p><a class="btn" href="https://github.com/adisaputra10/ssh3#install">Windows install notes</a></p>
+</div>
+<div class="panel" hidden>
+<div class="term" data-copy><div class="bar"><span></span><span></span><span></span></div><pre>go install github.com/adisaputra10/ssh3/cmd/ssh3@latest</pre></div>
+<p>Needs a recent Go toolchain. macOS (Intel and Apple Silicon) builds this way; it compiles and has been checked by contributors, but is less tested than Linux and Windows.</p>
+</div>
+</div>
+</div>
+
+<section class="block"><div class="wrap">
+<h2>First connection</h2>
+<div class="term" data-copy><div class="bar"><span></span><span></span><span></span></div><pre>ssh3 user@host       <span class="c"># SSH3 over UDP 22 if available, SSH2 over TCP 22 otherwise</span>
+ssh3 -2 user@host    <span class="c"># force SSH2</span>
+ssh3 version         <span class="c"># runs the post-quantum operations to prove they work</span></pre></div>
+<p>Host keys are pinned on first use. If a host has once proven that it speaks SSH3 and later stops answering, ssh3 refuses to connect instead of silently downgrading to SSH2.</p>
+</div></section>
+
+<section class="block"><div class="wrap">
+<h2>Run a server</h2>
+<div class="term" data-copy><div class="bar"><span></span><span></span><span></span></div><pre>sudo systemctl enable --now ssh3      <span class="c"># or: ssh3 daemon --config /etc/ssh3/config.yaml</span></pre></div>
+<p>With <code>user@host</code>, a server running as root switches to the requested OS user, like <code>sshd</code> (Linux and macOS). Pick a crypto profile with <code>--profile</code> or <code>profile:</code> in the config.</p>
+</div></section>
+
+<section class="block"><div class="wrap">
+<h2>Relay and agents</h2>
+<div class="two">
+<div><h3>On the relay (public host)</h3>
+<div class="term"><div class="bar"><span></span><span></span><span></span></div><pre>relay:
+  listen: 0.0.0.0:4433
+  authority: relay.example.com:4433
+  cert-out: relay.pem
+  agents: agents
+  token-file: relay.token</pre></div>
+</div>
+<div><h3>On the machine behind NAT</h3>
+<div class="term"><div class="bar"><span></span><span></span><span></span></div><pre>agent:
+  relay: relay.example.com:4433
+  relay-ca: relay.pem
+  name: web1
+  relay-token-file: relay.token
+  host-key: agent-host
+  authorized-keys: authorized_keys</pre></div>
+</div>
+</div>
+<div class="term" data-copy><div class="bar"><span></span><span></span><span></span></div><pre>ssh3 token &gt; relay.token     <span class="c"># 256-bit agent registration token; chmod 600</span>
+ssh3 ls                    <span class="c"># list nodes</span>
+ssh3 user@web1             <span class="c"># connect by name</span>
+ssh3 run all hostname      <span class="c"># one command on every node</span></pre></div>
+<p>The token is checked only when an agent registers. Listing nodes and connecting as a client do not need it. The full option list is in the <a href="https://github.com/adisaputra10/ssh3#relay-and-agent">README</a>.</p>
+</div></section>
+
+<div class="wrap"><div class="next"><a href="index.html">← Home</a><a href="how-it-works.html">How it works →</a></div></div>
+
+</main>
+<footer class="site"><div class="wrap"><span>ssh3 · Apache-2.0 · pre-1.0 (0.1.x)</span><span><a href="https://github.com/adisaputra10/ssh3">Source</a> · <a href="https://github.com/adisaputra10/ssh3/issues">Issues</a> · <a href="paper_SSH3.pdf">Paper (PDF)</a></span></div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

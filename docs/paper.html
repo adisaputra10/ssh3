@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper · ssh3</title>
+<meta name="description" content="SSH over QUIC with post-quantum key exchange, relay and agents, session resume, and automatic SSH2 fallback.">
+<script>try{var s=localStorage.getItem('theme');if(s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html">ssh<i>3</i></a>
+<nav class="menu" aria-label="Main"><a href="index.html">Home</a><a href="install.html">Install</a><a href="how-it-works.html">How it works</a><a href="benchmark.html">Benchmark</a><a href="paper.html" aria-current="page">Paper</a><a class="mobile-only" href="https://github.com/adisaputra10/ssh3">GitHub</a></nav>
+<div class="tools"><button class="tbtn theme" type="button">Dark</button><a class="tbtn gh" href="https://github.com/adisaputra10/ssh3">GitHub</a></div>
+<button class="tbtn burger" type="button" aria-label="Menu" aria-expanded="false">Menu</button>
+</div></header>
+<main>
+
+<div class="wrap page-head">
+<div class="eyebrow">Paper</div>
+<h1>An Adaptive Dual-Protocol Architecture for Post-Quantum SSH3.</h1>
+<p class="lede">Backward compatibility and identity-based remote access. Adi Saputra. Preprint, 17 pages.</p>
+<div class="row"><a class="btn primary" href="paper_SSH3.pdf">Read the PDF</a><a class="btn" href="https://github.com/adisaputra10/ssh3">Code and data</a></div>
+</div>
+
+<section class="block"><div class="wrap">
+<h2>What it covers</h2>
+<p>How an adaptive client selects SSH3 over QUIC or SSH2 over TCP, what protection each session gets, and how crypto profiles keep migration manageable. The evaluation uses 300 automatic protocol decisions, 350 explicit controls and over 2,000 command and transfer observations.</p>
+<p>The implementation described is this repository. Benchmark scripts are in <code>bench/</code>, and the raw results from 22 Dec 2026 are in <code>bench/results-2026-12-22/</code>.</p>
+<div class="callout warn"><p>This is a preprint and has not been peer reviewed. The composite signature construction used by the implementation has not been reviewed by a cryptographer.</p></div>
+</div></section>
+
+<div class="wrap"><div class="next"><a href="benchmark.html">← Benchmark</a><a href="index.html">Home →</a></div></div>
+
+</main>
+<footer class="site"><div class="wrap"><span>ssh3 · Apache-2.0 · pre-1.0 (0.1.x)</span><span><a href="https://github.com/adisaputra10/ssh3">Source</a> · <a href="https://github.com/adisaputra10/ssh3/issues">Issues</a> · <a href="paper_SSH3.pdf">Paper (PDF)</a></span></div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

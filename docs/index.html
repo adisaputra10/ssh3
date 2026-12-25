@@ -1,172 +1,62 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ssh3: SSH over QUIC, with an SSH2 fallback</title>
-<meta name="description" content="One Go binary for SSH over QUIC with post-quantum key exchange, relay and agents, session resume, and automatic fallback to SSH2.">
-<style>
-:root{
-  --paper:#f4efe6; --ink:#1d1b17; --soft:#5d574c; --rule:#cfc6b4; --code:#e9e2d2;
-  --red:#b3321b; --green:#2f6b3a;
-  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
-  --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.6 var(--serif)}
-a{color:var(--red);text-underline-offset:3px}
-code,pre,.m{font-family:var(--mono)}
-code{background:var(--code);padding:1px 5px;font-size:.84em}
-.page{max-width:1080px;margin:0 auto;padding:0 28px;display:grid;grid-template-columns:190px 1fr;gap:56px}
-aside{position:sticky;top:0;align-self:start;padding:40px 0;font:14px/1.5 var(--mono)}
-aside b{display:block;font-size:20px;margin-bottom:22px}
-aside a{display:block;color:var(--soft);text-decoration:none;padding:3px 0}
-aside a:hover{color:var(--red)}
-aside .gh{margin-top:22px;border-top:1px solid var(--rule);padding-top:14px}
-main{padding:40px 0 80px;min-width:0}
-h1{font-size:clamp(34px,5vw,52px);line-height:1.08;margin:0 0 22px;font-weight:700;letter-spacing:-.02em}
-h2{font:700 13px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--red);margin:0 0 18px;padding-top:14px;border-top:2px solid var(--ink)}
-h3{font-size:18px;margin:26px 0 4px}
-section{margin-top:72px}
-p{margin:0 0 14px;max-width:62ch}
-.lede{font-size:21px;max-width:56ch;color:var(--soft)}
-pre{background:#1d1b17;color:#ece4d2;padding:18px 20px;overflow:auto;font-size:14px;line-height:1.65;margin:18px 0}
-pre .c{color:#8f8672}pre .g{color:#9ec58a}pre .r{color:#e58a74}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
-dl{margin:0}
-dt{font-weight:700;margin-top:18px}
-dd{margin:2px 0 0;color:var(--soft);max-width:60ch}
-table{border-collapse:collapse;width:100%;font-size:16px;margin:10px 0 6px}
-th{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--soft);text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--ink)}
-td{padding:9px 10px 9px 0;border-bottom:1px solid var(--rule);vertical-align:middle}
-td.n{font-family:var(--mono);font-size:14px;white-space:nowrap}
-.bar{display:block;height:7px;background:var(--ink);margin-top:5px}
-.bar.b{background:var(--red)}
-.bar.lose{background:var(--soft)}
-.cap{font:13px/1.5 var(--mono);color:var(--soft);max-width:72ch}
-.win{color:var(--green)}.lose-t{color:var(--red)}
-figure{margin:22px 0}
-figure img{display:block;width:100%;height:auto;border:2px solid var(--ink)}
-figcaption{font:13px/1.5 var(--mono);color:var(--soft);margin-top:8px}
-.warn{border:2px solid var(--ink);padding:14px 18px;background:#ebe3d1}
-footer{border-top:2px solid var(--ink);margin-top:72px;padding-top:14px;font:13px var(--mono);color:var(--soft)}
-@media(max-width:860px){
-  .page{display:block;padding:0 20px}
-  aside{position:static;padding:24px 0 0;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}
-  aside b{margin:0 12px 0 0;width:auto}aside .gh{margin:0;border:0;padding:0}
-  .cols{grid-template-columns:1fr}
-}
-</style>
+<title>ssh3: SSH over QUIC with an SSH2 fallback</title>
+<meta name="description" content="SSH over QUIC with post-quantum key exchange, relay and agents, session resume, and automatic SSH2 fallback.">
+<script>try{var s=localStorage.getItem('theme');if(s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
+<link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-<div class="page">
-<aside>
-  <b>ssh3</b>
-  <a href="#why">1 Why</a>
-  <a href="#use">2 Using it</a>
-  <a href="#fallback">3 Fallback</a>
-  <a href="#relay">4 Relay</a>
-  <a href="#numbers">5 Numbers</a>
-  <a href="#limits">6 Limits</a>
-  <a class="gh" href="https://github.com/adisaputra10/ssh3">source on GitHub</a>
-</aside>
-
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html">ssh<i>3</i></a>
+<nav class="menu" aria-label="Main"><a href="index.html" aria-current="page">Home</a><a href="install.html">Install</a><a href="how-it-works.html">How it works</a><a href="benchmark.html">Benchmark</a><a href="paper.html">Paper</a><a class="mobile-only" href="https://github.com/adisaputra10/ssh3">GitHub</a></nav>
+<div class="tools"><button class="tbtn theme" type="button">Dark</button><a class="tbtn gh" href="https://github.com/adisaputra10/ssh3">GitHub</a></div>
+<button class="tbtn burger" type="button" aria-label="Menu" aria-expanded="false">Menu</button>
+</div></header>
 <main>
-<h1>SSH over QUIC that still talks to the SSH2 servers you already have.</h1>
-<p class="lede">ssh3 is a single Go binary: client, server, relay and agent. It tries QUIC with post-quantum key exchange on UDP 22, and if the host does not answer, it uses ordinary SSH2 on TCP 22. Version 0.1.x, Apache-2.0.</p>
 
-<pre><span class="c">$</span> ssh3 root@host-with-ssh3      <span class="c"># QUIC, X25519MLKEM768</span>
-<span class="c">$</span> ssh3 root@host-with-only-sshd  <span class="c"># no UDP answer: plain SSH2 over TCP</span>
-<span class="c">$</span> ssh3 version                   <span class="c"># runs the PQC operations to prove them</span></pre>
-
-<section id="why">
-<h2>1 Why</h2>
-<div class="cols">
-<dl>
-<dt>Handshake is one round trip</dt>
-<dd>QUIC and TLS 1.3 set up in one exchange instead of TCP, then SSH transport, then auth. Connect time on a LAN went from 133 ms to 42 ms.</dd>
-<dt>Post-quantum from the start</dt>
-<dd>TLS 1.3 with X25519MLKEM768, and a host identity that is ML-DSA-65 and Ed25519 together. A break of one does not break the identity.</dd>
-<dt>Sessions survive a dropped link</dt>
-<dd>The server keeps a replay ring of output (1 MiB by default). The client reconnects and resumes without lost or reordered bytes.</dd>
-</dl>
-<dl>
-<dt>Nothing to migrate</dt>
-<dd>An ssh3 server also answers normal SSH2 clients. Only port 22 is opened: UDP for SSH3, TCP for SSH2.</dd>
-<dt>Weak algorithms are not an option</dt>
-<dd>Profiles <code>pq-strict</code>, <code>pq-hybrid</code> (default), <code>compat</code>, <code>compat-rsa</code>. ssh-rsa, ssh-dss, SHA-1 DH groups, CBC and RSA under 2048 bits are refused in all of them.</dd>
-<dt>A pinned host is never downgraded</dt>
-<dd>If a host once proved it speaks SSH3 and later stops answering, ssh3 refuses instead of quietly falling back to SSH2.</dd>
-</dl>
+<div class="wrap hero">
+<div class="eyebrow">SSH over QUIC · post-quantum · one Go binary</div>
+<h1>SSH that connects faster, resumes dropped sessions, and still talks to plain sshd.</h1>
+<p class="lede">ssh3 tries QUIC with post-quantum key exchange on UDP 22. If the host does not answer, it uses ordinary SSH2 on TCP 22. Client, server, relay and agent are the same binary.</p>
+<div class="row"><a class="btn primary" href="install.html">Install</a><a class="btn" href="how-it-works.html">How it works</a><a class="btn" href="benchmark.html">See the numbers</a></div>
+<div class="term" data-copy><div class="bar"><span></span><span></span><span></span></div><pre><span class="c">$</span> ssh3 user@host                  <span class="c"># SSH3 if it answers, otherwise SSH2</span>
+<span class="c">$</span> ssh3 ls                        <span class="c"># nodes registered on your relay</span>
+<span class="c">$</span> ssh3 user@web1                <span class="c"># connect by node name</span>
+<span class="c">$</span> ssh3 run -l root 'web*' uptime <span class="c"># one command, many nodes</span></pre></div>
 </div>
-</section>
 
-<section id="use">
-<h2>2 Using it</h2>
-<h3>Install</h3>
-<pre><span class="c"># Ubuntu / Debian</span>
-sudo add-apt-repository ppa:adisaputra10/ssh3
-sudo apt install ssh3
+<section class="block"><div class="wrap">
+<h2>Measured on real machines</h2>
+<p>Medians from 100 alternating SSH2 and SSH3 repetitions, 22 Dec 2026. 2,238 samples, none failed or corrupted.</p>
+<div class="stats">
+<div class="stat"><b>42 ms</b><span>connect on LAN (SSH2: 133 ms)</span></div>
+<div class="stat"><b>187 ms</b><span>connect over the internet (SSH2: 465 ms)</span></div>
+<div class="stat"><b>1.9×</b><span>download at 50 ms RTT</span></div>
+<div class="stat"><b>3.4 MB</b><span>server memory (sshd: 24.3 MB)</span></div>
+</div>
+<p class="note" style="margin-top:14px">SSH3 is not faster at everything: LAN upload is slower, and SSH2-only servers pay a fallback delay. <a href="benchmark.html">All results, including the bad ones.</a></p>
+</div></section>
 
-<span class="c"># any platform with Go</span>
-go install github.com/adisaputra10/ssh3/cmd/ssh3@latest</pre>
-<p>Windows has an installer; macOS builds from source. See the <a href="https://github.com/adisaputra10/ssh3#install">README</a>.</p>
-<h3>Everyday commands</h3>
-<pre>ssh3 user@host                 <span class="c"># SSH3 if it answers, else SSH2</span>
-ssh3 -2 user@host              <span class="c"># force SSH2</span>
-ssh3 ls                        <span class="c"># nodes registered on your relay</span>
-ssh3 user@web1                 <span class="c"># connect by node name</span>
-ssh3 run -l root 'web*' uptime <span class="c"># one command, many nodes</span>
-ssh3 token &gt; relay.token       <span class="c"># 256-bit agent registration token</span></pre>
-</section>
+<section class="block"><div class="wrap">
+<h2>What you get</h2>
+<div class="feat">
+<div><h3>Works with what you have</h3><p>An ssh3 server also answers normal SSH2 clients. Only port 22 is opened: UDP for SSH3, TCP for SSH2.</p></div>
+<div><h3>Post-quantum by default</h3><p>TLS 1.3 with X25519MLKEM768 and a host identity that combines ML-DSA-65 and Ed25519.</p></div>
+<div><h3>Relay and agents</h3><p>Machines behind NAT register outbound with a relay. You connect by name. The relay cannot read sessions.</p></div>
+<div><h3>Session resume</h3><p>Output is kept in a replay buffer, so a dropped connection resumes without lost or reordered bytes.</p></div>
+<div><h3>OIDC and SSO</h3><p>Short-lived certificates after an OIDC login, using the device flow or PKCE.</p></div>
+<div><h3>Bulk commands</h3><p><code>ssh3 run</code> sends one command to many nodes and labels the output per node.</p></div>
+<div><h3>Agile cryptography</h3><p>Four profiles, from <code>pq-strict</code> to <code>compat-rsa</code>. Weak algorithms are refused in all of them.</p></div>
+<div><h3>Logs you control</h3><p>Optional per-day session logs with retention, on the relay and on the client. Off by default.</p></div>
+</div>
+<div class="callout warn" style="margin-top:28px"><p><b>Pre-1.0.</b> The composite ML-DSA-65 + Ed25519 construction has not been reviewed by a cryptographer. Do not make it your only security boundary until it is audited.</p></div>
+</div></section>
 
-<section id="fallback">
-<h2>3 How it chooses</h2>
-<p>With no flags, ssh3 probes QUIC on UDP 22 (1.5 s for an unknown host, 3 s for one known to speak SSH3), then tries SSH2. With both an SSH3 identity and an SSH2 key it can race: QUIC starts at 0 ms, TCP at 600 ms, first to finish wins.</p>
-<p>Measured over 650 connections: every one chose the right protocol. The cost shows up when UDP is blocked, so it is listed in the numbers below rather than hidden.</p>
-</section>
-
-<section id="relay">
-<h2>4 Relay and agents</h2>
-<p>An agent behind NAT opens an outbound connection to the relay and registers a name. Clients connect to the name. The relay forwards opaque QUIC datagrams and cannot read the session; it logs sessions only if you turn that on. Registering needs a token (HMAC over the TLS exporter), but connecting as a client does not.</p>
-<figure><img src="arsitektur.png" alt="Client, relay and agent architecture" loading="lazy"><figcaption>Client, relay and agents.</figcaption></figure>
-<figure><img src="arsitektur-pqc.png" alt="SSH3.5 post-quantum architecture" loading="lazy"><figcaption>Post-quantum key exchange and composite identity.</figcaption></figure>
-</section>
-
-<section id="numbers">
-<h2>5 Numbers</h2>
-<p>100 alternating SSH2 and SSH3 repetitions per case on 22 Dec 2026, 2,238 samples, none failed or corrupted. Medians. Red is SSH3.</p>
-<table>
-<tr><th>Case</th><th>SSH2</th><th>SSH3</th><th style="width:36%"></th></tr>
-<tr><td>Connect, LAN</td><td class="n">133 ms</td><td class="n win">42 ms</td><td><span class="bar" style="width:100%"></span><span class="bar b" style="width:32%"></span></td></tr>
-<tr><td>Connect, internet</td><td class="n">465 ms</td><td class="n win">187 ms</td><td><span class="bar" style="width:100%"></span><span class="bar b" style="width:40%"></span></td></tr>
-<tr><td>Connect, 50 ms RTT</td><td class="n">733 ms</td><td class="n win">247 ms</td><td><span class="bar" style="width:100%"></span><span class="bar b" style="width:34%"></span></td></tr>
-<tr><td>Download, internet</td><td class="n">5.54 MB/s</td><td class="n win">8.49 MB/s</td><td><span class="bar" style="width:65%"></span><span class="bar b" style="width:100%"></span></td></tr>
-<tr><td>Download, 50 ms RTT</td><td class="n">17.0 MB/s</td><td class="n win">32.8 MB/s</td><td><span class="bar" style="width:52%"></span><span class="bar b" style="width:100%"></span></td></tr>
-<tr><td>Upload, LAN</td><td class="n win">202.4 MB/s</td><td class="n lose-t">185.5 MB/s</td><td><span class="bar" style="width:100%"></span><span class="bar lose" style="width:92%"></span></td></tr>
-<tr><td>Server memory</td><td class="n">24.3 MB</td><td class="n win">3.4 MB</td><td><span class="bar" style="width:100%"></span><span class="bar b" style="width:14%"></span></td></tr>
-</table>
-<p class="cap">Upload on a fast LAN is slower with SSH3. At 1% packet loss the sample (n=20) was too small to conclude anything.</p>
-
-<h3>What the fallback costs</h3>
-<table>
-<tr><th>Situation</th><th>ssh3 auto</th><th>forced</th></tr>
-<tr><td>Server speaks SSH3</td><td class="n">187 ms</td><td class="n">191 ms (-3) / 462 ms (-2)</td></tr>
-<tr><td>SSH2-only server</td><td class="n lose-t">1,938 ms</td><td class="n">446 ms (-2)</td></tr>
-<tr><td>UDP dropped, race mode</td><td class="n lose-t">623 ms</td><td class="n">18 ms</td></tr>
-<tr><td>Known SSH3 host, UDP dropped</td><td class="n lose-t">3,092 ms</td><td class="n">87 ms</td></tr>
-</table>
-<p class="cap">An SSH2-only server pays about 1.5 s on every connection because ssh3 does not yet remember that a host has no QUIC. If most of your fleet is SSH2, use <code>ssh3 -2</code>. 50 samples per row. <a href="https://github.com/adisaputra10/ssh3/blob/main/docs/BENCHMARK-100X-2026-12-22.md">Method and raw data.</a></p>
-</section>
-
-<section id="limits">
-<h2>6 Limits</h2>
-<div class="warn"><p style="margin:0">Pre-1.0. The composite ML-DSA-65 + Ed25519 construction has not been reviewed by a cryptographer. Do not make it your only security boundary until it has been audited. macOS and Linux arm64 build but have not been run in anger.</p></div>
-</section>
-
-<footer>ssh3 · Apache-2.0 · <a href="https://github.com/adisaputra10/ssh3">github.com/adisaputra10/ssh3</a></footer>
 </main>
-</div>
+<footer class="site"><div class="wrap"><span>ssh3 · Apache-2.0 · pre-1.0 (0.1.x)</span><span><a href="https://github.com/adisaputra10/ssh3">Source</a> · <a href="https://github.com/adisaputra10/ssh3/issues">Issues</a> · <a href="paper_SSH3.pdf">Paper (PDF)</a></span></div></footer>
+<script src="assets/site.js"></script>
 </body>
 </html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works · ssh3</title>
+<meta name="description" content="SSH over QUIC with post-quantum key exchange, relay and agents, session resume, and automatic SSH2 fallback.">
+<script>try{var s=localStorage.getItem('theme');if(s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html">ssh<i>3</i></a>
+<nav class="menu" aria-label="Main"><a href="index.html">Home</a><a href="install.html">Install</a><a href="how-it-works.html" aria-current="page">How it works</a><a href="benchmark.html">Benchmark</a><a href="paper.html">Paper</a><a class="mobile-only" href="https://github.com/adisaputra10/ssh3">GitHub</a></nav>
+<div class="tools"><button class="tbtn theme" type="button">Dark</button><a class="tbtn gh" href="https://github.com/adisaputra10/ssh3">GitHub</a></div>
+<button class="tbtn burger" type="button" aria-label="Menu" aria-expanded="false">Menu</button>
+</div></header>
+<main>
+
+<div class="wrap page-head">
+<div class="eyebrow">How it works</div>
+<h1>Choosing a protocol, and what protects the session.</h1>
+<p class="lede">The client decides between SSH3 and SSH2 on its own. The cryptography is a registry of profiles, so algorithms can change without a new protocol.</p>
+</div>
+
+<section class="block"><div class="wrap">
+<h2>Adaptive handshake</h2>
+<p>With no flags, ssh3 probes QUIC on UDP 22 for 1.5 s on an unknown host, or 3 s for a host known to speak SSH3. Then it tries SSH2. With both an SSH3 identity and an SSH2 key it can race instead: QUIC starts at 0 ms, TCP at 600 ms, and the first to finish wins.</p>
+<p>A host pinned as SSH3 is never silently downgraded. If it stops answering on UDP, the connection is refused.</p>
+<p>Over 650 test connections, every one chose the right protocol. The cost appears when UDP is blocked, and the <a href="benchmark.html#fallback">benchmark page</a> lists it.</p>
+</div></section>
+
+<section class="block"><div class="wrap">
+<h2>Architecture</h2>
+<p>SSH3 sessions run on QUIC with HTTP/3 Extended CONNECT. The relay uses CONNECT-UDP, so it forwards opaque QUIC datagrams and cannot read the session. Agents register outbound; nothing is opened on their side.</p>
+<figure><img src="arsitektur.png" alt="Client, relay and agent architecture" loading="lazy"><figcaption>Client, relay and agents.</figcaption></figure>
+<figure><img src="arsitektur-pqc.png" alt="SSH3.5 post-quantum architecture" loading="lazy"><figcaption>Post-quantum key exchange and composite identity.</figcaption></figure>
+</div></section>
+
+<section class="block"><div class="wrap">
+<h2>Cryptographic profiles</h2>
+<div class="tw"><table>
+<tr><th>Profile</th><th>Use it when</th></tr>
+<tr><td class="n">pq-strict</td><td>Every peer supports post-quantum. Nothing classical-only is accepted.</td></tr>
+<tr><td class="n">pq-hybrid <span class="note">(default)</span></td><td>Post-quantum first, with classical hybrids allowed.</td></tr>
+<tr><td class="n">compat</td><td>You must reach older servers.</td></tr>
+<tr><td class="n">compat-rsa</td><td>You must reach servers that only offer RSA keys (2048 bits or more).</td></tr>
+</table></div>
+<p class="note">Refused in every profile: ssh-rsa (SHA-1), ssh-dss, DH group1 and group14 with SHA-1, CBC ciphers, RSA under 2048 bits.</p>
+</div></section>
+
+<section class="block"><div class="wrap">
+<h2>Sessions and logs</h2>
+<h3>Resume</h3>
+<p>The server keeps a replay ring of recent output (1 MiB by default). After a drop, the client reconnects and the stream continues without loss or reordering. Input is back-pressured when the buffer is full, so it is never reordered either.</p>
+<h3>Relay log</h3>
+<p>Off by default. When on, the relay records commands and the shell screen of its agents, one file per day.</p>
+<h3>Client log</h3>
+<p>Off by default. In <code>client.yaml</code>, <code>log: true</code> or just <code>log-dir</code> turns it on. Files are <code>&lt;log-dir&gt;/&lt;target&gt;/sessions-YYYY-MM-DD.log</code>, and <code>log-days</code> (default 30) sets retention.</p>
+</div></section>
+
+<div class="wrap"><div class="next"><a href="install.html">← Install</a><a href="benchmark.html">Benchmark →</a></div></div>
+
+</main>
+<footer class="site"><div class="wrap"><span>ssh3 · Apache-2.0 · pre-1.0 (0.1.x)</span><span><a href="https://github.com/adisaputra10/ssh3">Source</a> · <a href="https://github.com/adisaputra10/ssh3/issues">Issues</a> · <a href="paper_SSH3.pdf">Paper (PDF)</a></span></div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>
