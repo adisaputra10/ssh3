@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ssh3 — SSH over QUIC with post-quantum cryptography</title>
+<meta name="description" content="One Go binary: SSH over QUIC, post-quantum key exchange, relay and agents, session resume, and automatic fallback to SSH2.">
+<style>
+:root{--bg:#0b1020;--panel:#121a30;--line:#25304f;--text:#e6ebf7;--muted:#9aa7c7;--accent:#5eead4;--accent2:#818cf8}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:10;background:rgba(11,16,32,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:24px;height:56px}
+nav b{font-size:18px;letter-spacing:.5px}
+nav .sp{flex:1}
+nav a{color:var(--muted);font-size:14px}
+nav a:hover{color:var(--text);text-decoration:none}
+.hero{padding:88px 0 56px;text-align:center;background:radial-gradient(ellipse at 50% 0,rgba(129,140,248,.22),transparent 60%)}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:4px 14px;font-size:13px;color:var(--muted);margin-bottom:24px}
+h1{font-size:clamp(34px,6vw,60px);line-height:1.1;margin:0 0 20px;letter-spacing:-1px}
+h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{max-width:680px;margin:0 auto 32px;color:var(--muted);font-size:19px}
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{padding:12px 22px;border-radius:10px;font-weight:600;border:1px solid var(--line);color:var(--text)}
+.btn.p{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#07101f;border:0}
+.btn:hover{text-decoration:none;filter:brightness(1.1)}
+section{padding:64px 0;border-top:1px solid var(--line)}
+h2{font-size:30px;margin:0 0 8px;letter-spacing:-.5px}
+.sub{color:var(--muted);margin:0 0 32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;text-align:center}
+.stat .n{font-size:34px;font-weight:700;color:var(--accent)}
+.stat .l{color:var(--muted);font-size:14px}
+pre{background:#070b17;border:1px solid var(--line);border-radius:12px;padding:18px;overflow:auto;font:14px/1.6 ui-monospace,Consolas,monospace;color:#cfe3ff;margin:12px 0}
+.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.tabs h3{margin:0;font-size:15px;color:var(--muted)}
+figure{margin:0 0 24px}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:#0b1020}
+figcaption{color:var(--muted);font-size:14px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.6px}
+.note{border-left:3px solid var(--accent2);background:var(--panel);padding:14px 18px;border-radius:0 10px 10px 0;color:var(--muted);font-size:15px}
+footer{padding:36px 0;border-top:1px solid var(--line);color:var(--muted);font-size:14px;text-align:center}
+@media(max-width:640px){nav .links{display:none}.hero{padding:56px 0 40px}}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><b>ssh3</b><span class="sp"></span>
+<span class="links" style="display:flex;gap:20px"><a href="#features">Features</a><a href="#install">Install</a><a href="#architecture">Architecture</a><a href="#benchmark">Benchmark</a></span>
+<a href="https://github.com/adisaputra10/ssh3">GitHub</a></div></nav>
+
+<header class="hero"><div class="wrap">
+<div class="pill">Pre-1.0 · Apache-2.0 · Go</div>
+<h1>SSH over QUIC,<br><span>ready for post-quantum.</span></h1>
+<p class="lead">One binary for client, server, relay and agent. Connect by name, resume dropped sessions, and fall back to SSH2 automatically when a host does not speak SSH3.</p>
+<div class="btns"><a class="btn p" href="#install">Install</a><a class="btn" href="https://github.com/adisaputra10/ssh3">View on GitHub</a></div>
+</div></header>
+
+<section id="features"><div class="wrap">
+<h2>Features</h2><p class="sub">Everything runs on port 22: UDP for SSH3, TCP for SSH2.</p>
+<div class="grid">
+<div class="card"><h3>SSH2 interoperability</h3><p>An SSH3 server also serves regular SSH2 clients. The client tries SSH3 first and falls back to SSH2 on its own.</p></div>
+<div class="card"><h3>Post-quantum</h3><p>TLS 1.3 with X25519MLKEM768 and a composite ML-DSA-65 + Ed25519 identity. SSH2 offers mlkem768x25519-sha256.</p></div>
+<div class="card"><h3>Relay and agents</h3><p>Agents with no inbound port register with a relay; connect with <code>ssh3 NAME</code>. The relay is blind: sessions stay end-to-end encrypted.</p></div>
+<div class="card"><h3>Session resume</h3><p>Sessions survive a dropped connection and pick up where they stopped, with no lost or reordered bytes.</p></div>
+<div class="card"><h3>OIDC / SSO</h3><p>Short-lived certificates after an OIDC login, using the device flow or PKCE.</p></div>
+<div class="card"><h3>Bulk commands</h3><p><code>ssh3 run 'web*' uptime</code> runs one command on many nodes with per-node labeled output.</p></div>
+<div class="card"><h3>Agile cryptography</h3><p>Profiles <code>pq-strict</code>, <code>pq-hybrid</code> (default), <code>compat</code> and <code>compat-rsa</code>. Weak algorithms are refused.</p></div>
+<div class="card"><h3>Session logs</h3><p>Optional per-day logs with retention on the relay and on the client. Off by default.</p></div>
+<div class="card"><h3>Adaptive handshake</h3><p>Probes QUIC and SSH2 and chooses the path that works. A pinned SSH3 host is never silently downgraded.</p></div>
+</div></div></section>
+
+<section id="benchmark"><div class="wrap">
+<h2>Measured, not promised</h2><p class="sub">Median values from 100 alternating repetitions of SSH2 and SSH3 (22 Dec 2026): 2,238 samples, none failed or corrupted.</p>
+<div class="stats">
+<div class="stat"><div class="n">42 ms</div><div class="l">connect on LAN<br>(SSH2: 133 ms)</div></div>
+<div class="stat"><div class="n">187 ms</div><div class="l">connect over the internet<br>(SSH2: 465 ms)</div></div>
+<div class="stat"><div class="n">1.9×</div><div class="l">faster download at 50 ms RTT<br>(32.8 vs 17.0 MB/s)</div></div>
+<div class="stat"><div class="n">3.4 MB</div><div class="l">server memory<br>(sshd: 24.3 MB)</div></div>
+</div>
+<p class="note" style="margin-top:24px">Honest caveat: on a fast LAN, SSH3 uploads were slower than SSH2 (185.5 vs 202.4 MB/s). Full tables and method: <a href="https://github.com/adisaputra10/ssh3/blob/main/docs/BENCHMARK-100X-2026-12-22.md">benchmark report</a>.</p>
+</div></section>
+
+<section id="install"><div class="wrap">
+<h2>Install</h2><p class="sub">Linux, Windows and macOS.</p>
+<div class="tabs">
+<div><h3>Ubuntu / Debian (PPA)</h3><pre>sudo add-apt-repository ppa:adisaputra10/ssh3
+sudo apt install ssh3</pre></div>
+<div><h3>From source (Go)</h3><pre>go install github.com/adisaputra10/ssh3/cmd/ssh3@latest</pre></div>
+</div>
+<h3 style="margin-top:28px">Quick start</h3>
+<pre># connect: SSH3 if available, otherwise SSH2
+ssh3 user@host
+
+# list nodes registered on your relay, connect by name
+ssh3 ls
+ssh3 user@web1
+
+# run one command on many nodes
+ssh3 run all uptime
+
+# generate a 256-bit agent registration token for the relay
+ssh3 token &gt; relay.token</pre>
+<p class="note">Relay and agent are configured in the daemon YAML (<code>relay:</code> and <code>agent:</code> sections); see the <a href="https://github.com/adisaputra10/ssh3#relay-and-agent">README</a>.</p>
+<p class="note">Windows has an <code>.exe</code> installer; details in the <a href="https://github.com/adisaputra10/ssh3#install">README</a>.</p>
+</div></section>
+
+<section id="architecture"><div class="wrap">
+<h2>Architecture</h2><p class="sub">QUIC and HTTP/3 Extended CONNECT carry the session; the relay forwards opaque UDP.</p>
+<figure><img src="arsitektur-pqc.png" alt="SSH3.5 post-quantum architecture" loading="lazy"><figcaption>Post-quantum key exchange and composite identity.</figcaption></figure>
+<figure><img src="arsitektur.png" alt="Client, relay and agent architecture" loading="lazy"><figcaption>Client, relay and agents.</figcaption></figure>
+</div></section>
+
+<section><div class="wrap">
+<h2>Status</h2>
+<p class="note">Pre-1.0 (0.1.x). The composite cryptography has not been reviewed by a cryptographer. Do not rely on it as your only security boundary before it is audited.</p>
+</div></section>
+
+<footer><div class="wrap">Apache-2.0 · <a href="https://github.com/adisaputra10/ssh3">github.com/adisaputra10/ssh3</a></div></footer>
+</body>
+</html>
